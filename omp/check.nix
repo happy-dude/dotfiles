@@ -8,7 +8,11 @@
   settings = import ./settings.nix;
   otlpEnvironment = import ../lib/otlp-environment.nix;
   omp = import ./package.nix {inherit pkgs settings;};
-  schemaPath = import ./theme-schema-path.nix pkgs.omp.version;
+  # In 18.2.5 the public loader moved from the coding agent into the TUI.
+  themeLoader =
+    if lib.versionOlder pkgs.omp.version "18.2.5"
+    then "@oh-my-pi/pi-coding-agent/modes/theme/loader"
+    else "@oh-my-pi/pi-tui/theme/loader";
   homeList = lib.attrValues homes;
   # The provider-neutral files are identical on every profile; name the one
   # copy, or fail naming the profiles that disagree.
@@ -20,17 +24,6 @@
   agents = lib.genAttrs agentNames (name: sharedFile ".omp/agent/agents/${name}.md");
   theme = sharedFile ".omp/agent/themes/gruvbox-material.json";
   mixTheme = sharedFile ".omp/agent/themes/gruvbox-material-mix-dark-medium.json";
-  validateThemes =
-    if schemaPath == null
-    then ''
-      ${pkgs.bun}/bin/bun -e '
-        import { validateThemeJson } from "${omp}/lib/omp/packages/tui/src/theme/schema.ts";
-        for (const file of Bun.argv.slice(1)) validateThemeJson(file, await Bun.file(file).json());
-      ' ${theme} ${mixTheme}
-    ''
-    else ''
-      ${pkgs.check-jsonschema}/bin/check-jsonschema --schemafile ${omp}/lib/omp/${schemaPath} ${theme} ${mixTheme}
-    '';
 in
   assert lib.all (home: lib.elem omp home.config.home.packages) homeList;
     mkCheck {
@@ -72,9 +65,19 @@ in
           .["theme.dark"].value == "gruvbox-material-mix-dark-medium"
         ' settings.json >/dev/null
 
-        # Validate both generated files with the packaged omp format, then
-        # check the shared role mapping and the mix palette overrides.
-        ${validateThemes}
+        # Load by the installed names, from the packaged Bun workspace. A
+        # theme that cannot resolve its palette must fail rather than fall
+        # back to a built-in theme as interactive startup can.
+        themeDir="$HOME/.omp/agent/themes"
+        mkdir -p "$themeDir"
+        ln -s ${theme} "$themeDir/gruvbox-material.json"
+        ln -s ${mixTheme} "$themeDir/gruvbox-material-mix-dark-medium.json"
+        ${pkgs.bun}/bin/bun --cwd ${omp}/lib/omp -e '
+          import { loadTheme } from "${themeLoader}";
+          await loadTheme("gruvbox-material");
+          await loadTheme("gruvbox-material-mix-dark-medium");
+        '
+
         jq -e '.name == "gruvbox-material"' ${theme} >/dev/null
         jq -e '.name == "gruvbox-material-mix-dark-medium"' ${mixTheme} >/dev/null
         jq -e '([.colors[]] - (.vars | keys)) == []' ${theme} >/dev/null
