@@ -84,7 +84,7 @@
       pair = "epo-eng";
       version = "2024.10.06+fd1";
       pathVersion = "2024.10.06%2Bfd1";
-      hash = "sha256-qDCq4LNmm63BQz3+PZkhH2DPcnbfVxwm6TRCqYGs4sU=";
+      hash = "sha256-8DfpLgzv8VDSCvz8gyXC8vvSnOQ9PUQU1awqvW836ts=";
     };
     "jpn-eng" = freedict {
       pair = "jpn-eng";
