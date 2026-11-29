@@ -38,6 +38,7 @@ in {
     # Change this compatibility floor only after reviewing and applying every
     # intervening Home Manager migration.
     stateVersion = "26.11";
+    enableNixpkgsReleaseCheck = false;
 
     packages =
       (with pkgs; [
