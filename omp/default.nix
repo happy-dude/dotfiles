@@ -7,6 +7,9 @@
   settings = import ./settings.nix;
   omp = import ./package.nix {inherit pkgs settings;};
   schemaPath = import ./theme-schema-path.nix pkgs.omp.version;
+  themeSchema = lib.optionalAttrs (schemaPath != null) {
+    "$schema" = "https://raw.githubusercontent.com/can1357/oh-my-pi/v${pkgs.omp.version}/${schemaPath}";
+  };
   palette = import ../lib/gruvbox-material.nix;
   json = pkgs.formats.json {};
   # omp discovers task agents from ~/.omp/agent/agents/*.md, taking `name`
@@ -33,7 +36,6 @@
   # palette variable, so the two variants share one role mapping and differ
   # only in `vars`.
   gruvboxMaterialTheme = name: vars: {
-    "$schema" = "https://raw.githubusercontent.com/can1357/oh-my-pi/v${pkgs.omp.version}/${schemaPath}";
     inherit name vars;
     colors = {
       accent = "aqua";
@@ -127,7 +129,7 @@ in {
     // lib.mapAttrs' (
       name: theme:
         lib.nameValuePair ".omp/agent/themes/${name}.json" {
-          source = json.generate "omp-theme-${name}.json" theme;
+          source = json.generate "omp-theme-${name}.json" (theme // themeSchema);
         }
     )
     themes;
