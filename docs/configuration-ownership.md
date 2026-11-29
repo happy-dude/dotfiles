@@ -162,8 +162,12 @@ and installs StyLua's config under `~/.config/stylua`.
   under `~/.omp/agent` are machine-local and must never be committed.
   `omp/check.nix` runs the wrapped omp in an empty home to confirm the overlay
   and exporter stripping, reads the effective settings back, compares the
-  generated agents with the canonical prompt bodies, and validates both themes
-  against the schema omp ships.
+  generated agents with the canonical prompt bodies, and validates both themes.
+  Before omp 19.2, the check uses the JSON Schema linked from each theme. Since
+  19.2, omp ships a TypeScript validator instead: the check calls the same
+  `validateThemeJson` function as the theme loader, and the generated files omit
+  `$schema`. ref:
+  [omp's theming reference](https://github.com/can1357/oh-my-pi/blob/v19.2.1/docs/theme.md#loading-validation-and-resolution).
 - **`opencode/`** installs the Nix package for both Linux profiles and owns the
   global provider-neutral configuration. It disables self-updates and session
   sharing, strips inherited OTLP exporter variables only from the OpenCode
