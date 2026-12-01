@@ -22,6 +22,7 @@ end
 
 # ctrl-x ctrl-e to open $EDITOR, like in zsh
 if status is-interactive
+    bind ctrl-backspace backward-kill-word
     bind ctrl-d __confirm_tmux_exit
     bind \cx\ce edit_command_buffer
 end
