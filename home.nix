@@ -57,6 +57,7 @@ in {
         bpftools
         bpftrace
         ccache
+        cf
         clojure
         cmake
         coccinelle
@@ -101,6 +102,7 @@ in {
         impl
         inxi
         jq
+        kwi
         lazygit
         less
         libgcc
