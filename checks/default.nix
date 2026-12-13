@@ -38,6 +38,7 @@ in
     (import ../emacs/check.nix {inherit homes lib pkgs self;})
     (import ../ghostty/check.nix {inherit homes lib pkgs;})
     (import ../git/check.nix {inherit pkgs;})
+    (import ../kwi/check.nix {inherit homes lib pkgs self;})
     (import ../mail/check.nix {inherit homes lib pkgs;})
     (import ../plasma/check.nix {inherit homes lib pkgs self;})
     (import ../rclone/check.nix {inherit pkgs;})

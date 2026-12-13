@@ -211,6 +211,7 @@
             ./git
             ./gnome
             ./gpg
+            ./kwi
             ./mail
             ./nix
             ./omp

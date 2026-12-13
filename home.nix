@@ -102,7 +102,6 @@ in {
         impl
         inxi
         jq
-        kwi
         lazygit
         less
         libgcc
