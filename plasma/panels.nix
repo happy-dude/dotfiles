@@ -31,7 +31,7 @@
         iconTasks = {
           launchers = [
             "preferred://filemanager"
-            "applications:com.mitchellh.ghostty.desktop"
+            "applications:org.kde.kwi.desktop"
             "applications:firefox-nightly.desktop"
             "applications:org.mozilla.thunderbird.desktop"
           ];
