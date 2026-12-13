@@ -81,6 +81,10 @@ in {
             <bool>true</bool>
           </edit>
         </match>
+        <match target="pattern">
+          <test name="lang" compare="contains"><string>non</string></test>
+          <edit name="family" mode="append" binding="strong"><string>Noto Sans Runic</string></edit>
+        </match>
       </fontconfig>
     '';
   };
