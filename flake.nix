@@ -241,7 +241,8 @@
           ++ lib.optionals (profile.desktop == "plasma") [
             inputs.plasma-manager.homeModules.plasma-manager
             ./plasma
-          ];
+          ]
+          ++ lib.optional (profile.desktop == "plasma") ./kwi/preferences.nix;
       };
     homes = lib.mapAttrs (_: mkHome) profiles;
     treefmtConfig = import ./treefmt.nix {
