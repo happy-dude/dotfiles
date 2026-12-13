@@ -82,6 +82,28 @@ and installs StyLua's config under `~/.config/stylua`.
   overrides (git reads it last).
 - **`xdg/`** owns generic-Linux XDG integration plus the nixGL-wrapped Solaar
   package and its `schan`-only autostart entry.
+- **`kwi/`** installs Kwi. The desktop entry starts the nixGL-wrapped terminal
+  even without a Nix `PATH`. Kwi keeps the graphics environment for rendering;
+  its shells, `kwi -e` commands and splits lose the inherited nixGL variables,
+  except one that the preset sets itself. The Qt wrapper's `QT_PLUGIN_PATH`,
+  `NIXPKGS_QT6_QML_IMPORT_PATH` and `XDG_DATA_DIRS` entries still reach them;
+  whether that breaks host Qt programs was not checked. On Plasma,
+  `kwiterminalrc`, `kwirc` and the login Fish preset stay writable; activation
+  resets only the declared keys. Kwi uses Ghostty’s font and size, Gruvbox Dark
+  and a top tab bar even for one tab. Qt supplies selection colors. Fish
+  completes `kwi --split` with pane directions and `kwi --workdir` with
+  directories. After the program name, its own completions take over.
+
+  Press Ctrl+grave, then `n` or `t` for a new window or tab, `1`–`8` to select a
+  tab, `a`/`y`/`p` to select all, copy or paste, or `r` to reset. Ctrl+Shift+V
+  still pastes; the paste chord replaces Shift+Insert.
+
+  After the same leader, `\` splits right, `-` splits below, and `=` equalizes
+  panes. Pane headers stay hidden. Use the arrows to focus a pane or `[`/`]` to
+  cycle. Shift+arrow moves the divider by 5% of its parent split; Ghostty uses
+  10 pixels. Kwi has no action for the rightmost tab (`9`), clear screen (`l`),
+  or reload config (`,`). Clear Scrollback is a different action. The Alt/Super
+  text bindings and SSH terminfo and environment setup stay in Ghostty.
 
 - **`zed/`** is a Home Manager module that installs `pkgs.zed-editor`
   (`zeditor`) on both profiles, wrapped with `config.lib.nixGL.wrap` and a

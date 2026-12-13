@@ -49,11 +49,18 @@ what each module deploys.
   has one package-set revision. The Rime sources are locked in `flake.lock` and
   advance with `nix flake update`; `rime/default.nix` consumes them. `nixGL` is
   wired up via `targets.genericLinux.nixGL` in `home.nix` so OpenGL apps
-  (Ghostty, mesa-demos, solaar) can be wrapped with `config.lib.nixGL.wrap`.
-  Ghostty removes the wrapper's graphics variables, named in
-  `lib/nixgl-environment.nix`, before launching Fish so terminal children
-  receive a normal host environment. The `nixgl-environment` check reads the
-  pinned wrapper scripts and fails on an exported name the list lacks.
+  (Ghostty, Kwi, mesa-demos, solaar) can be wrapped with
+  `config.lib.nixGL.wrap`. Ghostty removes the wrapper's graphics variables,
+  named in `lib/nixgl-environment.nix`, before launching Fish so terminal
+  children receive a normal host environment; Kwi removes them from each
+  standalone PTY. The `nixgl-environment` check reads the pinned wrapper scripts
+  and fails on an exported name the list lacks.
+- Kwi follows `master` through the source-only `kwi_src` input. The overlay
+  changes only the source of the nixpkgs package, which still links nixpkgs'
+  `libghostty-vt`. `nix flake update kwi_src` advances Kwi alone; ordinary
+  builds keep using the revision in `flake.lock`. `kwi/default.nix` patches that
+  source, so an update can stop the patch or the desktop-entry substitution from
+  applying. The build then fails, and both need rebasing on the new revision.
 - Source-only inputs also lock Prezto, Tide, z, Roswell, RustOwl, virtme-ng, and
   coc-zuban. Nixpkgs supplies bgutil-ytdlp-pot-provider, the Catppuccin Fcitx
   themes, and the autopair, puffer, and spark Fish plugin sources. The same
@@ -88,11 +95,11 @@ what each module deploys.
 - Feature modules live in their own subdirectories, each as a `default.nix`
   imported from `flake.nix`'s `modules` list: `aerc/`, `agents/`, `bat/`,
   `dictionaries/`, `emacs/`, `fish/`, `fonts/`, `fzf/`, `ghostty/`, `git/`,
-  `gnome/`, `gpg/`, `mail/`, `nix/`, `omp/`, `opencode/`, `rclone/`, `rime/`,
-  `roswell/`, `rustowl/`, `tldr/`, `tmux/`, `vim/`, `virtme-ng/`, `xdg/`,
-  `yt-dlp/`, `zed/`, `zsh/`. The `rime/fcitx.nix` module is imported separately.
-  The `modules` list in `flake.nix` is authoritative; this inventory is a
-  convenience copy. Adding a new app means creating `<app>/default.nix` and
+  `gnome/`, `gpg/`, `kwi/`, `mail/`, `nix/`, `omp/`, `opencode/`, `rclone/`,
+  `rime/`, `roswell/`, `rustowl/`, `tldr/`, `tmux/`, `vim/`, `virtme-ng/`,
+  `xdg/`, `yt-dlp/`, `zed/`, `zsh/`. The `rime/fcitx.nix` module is imported
+  separately. The `modules` list in `flake.nix` is authoritative; this inventory
+  is a convenience copy. Adding a new app means creating `<app>/default.nix` and
   adding it to that list.
 - `flake.nix` is composition-only: it declares inputs and external overlays,
   composes the Home Manager profiles once, and exposes imported formatter and
@@ -117,7 +124,7 @@ what each module deploys.
   `lib/sensitive-paths.nix` is the one list of credential paths that Vim,
   Neovim, and Emacs keep no backup, swap, auto-save, or undo copy of;
   `lib/nixgl-environment.nix` names the variables the nixGL wrappers export,
-  which Ghostty and Zed unset for the host programs they start;
+  which Ghostty, Kwi and Zed unset for the host programs they start;
   `lib/otlp-environment.nix` names the OTLP exporter variables the omp and
   OpenCode wrappers unset; `lib/homes.nix` returns a value every profile agrees
   on and otherwise names the profiles that disagree. `scripts/lib/` holds the
