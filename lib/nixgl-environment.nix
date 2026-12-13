@@ -4,8 +4,8 @@
 # config.lib.nixGL.wrap runs an application under nixGLIntel, and
 # zed/default.nix adds nixVulkanIntel in front of Zed. Both wrappers export
 # Nix store paths for Mesa, which a host shell or agent server would pass on
-# to host programs that need the host's own libraries. ghostty/default.nix
-# and zed/host-command.nix unset these names before starting such a child.
+# to host programs that need the host's own libraries. Ghostty, Kwi and Zed
+# remove these overrides at their respective child launch boundaries.
 #
 # Each list must hold every name its wrapper exports; the nixgl-environment
 # check reads the pinned wrapper scripts and fails on a name that is missing

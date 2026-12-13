@@ -388,7 +388,7 @@ run_trip_apply "$trip_manifest" "$destination"
 [[ $(git -C "$destination" branch --show-current) == main ]] ||
   fail 'round trip: apply left the destination on another branch'
 [[ $(git -C "$destination" rev-list --count "$trip_base..main") == 2 &&
-$(git -C "$destination" rev-parse 'main~2') == "$trip_base" ]] ||
+  $(git -C "$destination" rev-parse 'main~2') == "$trip_base" ]] ||
   fail 'round trip: main did not advance by exactly the two exported commits'
 [[ $(git -C "$destination" rev-parse 'main^{tree}') == "$trip_tree" ]] ||
   fail 'round trip: the applied tree differs from the exported tree'
@@ -413,7 +413,7 @@ identities=$(
 [[ -z $(git -C "$destination" for-each-ref 'refs/heads/apply-*') ]] ||
   fail 'round trip: apply left its temporary branch behind'
 [[ $(git -C "$destination" rev-parse refs/remotes/origin/main) == "$trip_base" &&
-$(git -C "$trip_origin" rev-parse main) == "$trip_base" ]] ||
+  $(git -C "$trip_origin" rev-parse main) == "$trip_base" ]] ||
   fail 'round trip: origin/main was removed or the series was pushed'
 [[ $(paste -sd, - <"$nix_log") == fmt,flake,run ]] ||
   fail "round trip: unexpected validation steps: $(paste -sd, - <"$nix_log")"
@@ -472,10 +472,10 @@ assert_stops_before_main() {
       fail "$description: printed recovery command failed: $line"
   done <<<"$trip_log"
   [[ $(git -C "$repo" branch --show-current) == main &&
-  $(git -C "$repo" rev-parse main) == "$trip_base" &&
-  ! -d $repo/.git/rebase-apply &&
-  -z $(git -C "$repo" status --porcelain=v1 --untracked-files=all) &&
-  -z $(git -C "$repo" for-each-ref 'refs/heads/apply-*') ]] ||
+    $(git -C "$repo" rev-parse main) == "$trip_base" &&
+    ! -d $repo/.git/rebase-apply &&
+    -z $(git -C "$repo" status --porcelain=v1 --untracked-files=all) &&
+    -z $(git -C "$repo" for-each-ref 'refs/heads/apply-*') ]] ||
     fail "$description: the printed commands did not restore a clean main"
 }
 

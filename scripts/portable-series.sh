@@ -799,10 +799,10 @@ clean_series() {
       return 1
     fi
     [[ $(git -C "$worktree" symbolic-ref -q HEAD) == "$branch_ref" &&
-    $(git -C "$worktree" rev-parse HEAD) == "$branch_tip" ]] || {
-      die "series worktree changed during cleanup; inspect $worktree"
-      return 1
-    }
+      $(git -C "$worktree" rev-parse HEAD) == "$branch_tip" ]] || {
+        die "series worktree changed during cleanup; inspect $worktree"
+        return 1
+      }
     git -C "$repo_root" worktree remove "$worktree" || return 1
   else
     lookup_status=$?

@@ -396,7 +396,7 @@ commit_flake_lock() {
   local foldable=0
   if [ "$(git -C "$target" log -1 --format=%s 2>/dev/null || printf '')" \
     = "$LOCK_COMMIT_SUBJECT" ] && git -C "$target" symbolic-ref -q HEAD \
-    >/dev/null; then
+      >/dev/null; then
     local published_refs local_refs
     local publish_status=0
     local local_status=0

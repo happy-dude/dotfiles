@@ -1,0 +1,14 @@
+--- a/src/TabModel.cpp
++++ b/src/TabModel.cpp
+@@ -36,6 +36,11 @@ makeSession(TerminalSettings *settings, TerminalPresets *presets, const LaunchRequest &request, const QString &presetName, bool hold = false)
+     // Capture the launch before observers can change presets or move the session.
+     TerminalLaunch launch{resolveLaunch(session->launchSettings(), request)};
+     launch.environmentChanges.insert(QStringLiteral("KWI_SESSION_ID"), session->id().toString(QUuid::WithoutBraces));
++    for (const auto &name : {@nixGLVariables@}) {
++        if (!launch.environmentChanges.contains(name)) {
++            launch.environmentChanges.insert(name, std::nullopt);
++        }
++    }
+     session->setHoldOpen(hold);
+     QTimer::singleShot(0, session.get(), [target = session.get(), launch] {
+         target->start(launch);

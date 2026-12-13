@@ -57,6 +57,7 @@ in {
         bpftools
         bpftrace
         ccache
+        cf
         clojure
         cmake
         coccinelle
