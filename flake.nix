@@ -31,6 +31,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    kwi_src = {
+      url = "git+https://invent.kde.org/utilities/kwi.git?ref=master";
+      flake = false;
+    };
+
     # Prezto includes Git submodules, which the flake lock records explicitly.
     prezto = {
       url = "git+https://github.com/sorin-ionescu/prezto?submodules=1";
@@ -155,6 +160,7 @@
         inputs.neovim-nightly-overlay.overlays.default
         inputs.rust-overlay.overlays.default
         ghostty.overlays.default
+        (import ./kwi/overlay.nix inputs.kwi_src)
       ];
     };
     # Explicit per-machine capability facts. Modules read these through

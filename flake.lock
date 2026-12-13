@@ -170,6 +170,23 @@
         "type": "github"
       }
     },
+    "kwi_src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797041922,
+        "narHash": "sha256-fWr7miFsMRPK2Hn6nJukMfjOhtUflbFY8NokMxWY9uw=",
+        "ref": "master",
+        "rev": "a8a75669784bb03be46500d4dce68cbee770e531",
+        "revCount": 271,
+        "type": "git",
+        "url": "https://invent.kde.org/utilities/kwi.git"
+      },
+      "original": {
+        "ref": "master",
+        "type": "git",
+        "url": "https://invent.kde.org/utilities/kwi.git"
+      }
+    },
     "neovim-nightly-overlay": {
       "inputs": {
         "flake-parts": "flake-parts",
@@ -466,6 +483,7 @@
         "fish_z": "fish_z",
         "ghostty": "ghostty",
         "home-manager": "home-manager_2",
+        "kwi_src": "kwi_src",
         "neovim-nightly-overlay": "neovim-nightly-overlay",
         "nix-flatpak": "nix-flatpak",
         "nixgl": "nixgl",
