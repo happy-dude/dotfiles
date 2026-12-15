@@ -1,8 +1,12 @@
 {
+  lib,
   pkgs,
-  self,
 }: let
   mkCheck = import ../lib/mkCheck.nix {inherit pkgs;};
+  workflowSrc = lib.fileset.toSource {
+    root = ./..;
+    fileset = ../.github;
+  };
 in {
   workflow = mkCheck {
     name = "dotfiles-workflow-check";
@@ -13,11 +17,11 @@ in {
       (pkgs.python3.withPackages (ps: [ps.pyyaml]))
     ];
     script = ''
-      find ${self}/.github/workflows -type f \
+      find ${workflowSrc}/.github/workflows -type f \
         \( -name '*.yml' -o -name '*.yaml' \) \
         -exec actionlint {} +
 
-      python3 - ${self}/.github/dependabot.yml <<'PYTHON'
+      python3 - ${workflowSrc}/.github/dependabot.yml <<'PYTHON'
       import sys
       from pathlib import Path
 
@@ -27,7 +31,7 @@ in {
       assert isinstance(config.get("updates"), list) and config["updates"]
       PYTHON
 
-      cd ${self}
+      cd ${workflowSrc}
       pinact run --check
     '';
   };

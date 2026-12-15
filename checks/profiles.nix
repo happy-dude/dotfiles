@@ -1,26 +1,55 @@
 # Assert every profile's capability record is internally consistent.
 #
-# Mapping over `homes` rather than naming schan/stachan means a third profile
-# is covered automatically instead of silently escaping the invariants.
+# Mapping over `allHomes` (live profiles plus the synthetic NixOS probe) means
+# a third profile or the future NixOS branch is covered automatically.
 {
   homes,
   lib,
+  nixosProbe,
   pkgs,
 }: let
   mkCheck = import ../lib/mkCheck.nix {inherit pkgs;};
+  allHomes = homes // {nixos-probe = nixosProbe;};
+  canonicalZedSettings = (pkgs.formats.json {}).generate "zed-user-settings" (
+    builtins.fromJSON (builtins.readFile ../zed/.config/zed/settings.json)
+  );
+  canonicalZedPath = builtins.unsafeDiscardStringContext (toString canonicalZedSettings);
+  plainMesaDemosDrv = builtins.unsafeDiscardStringContext pkgs.mesa-demos.drvPath;
 
   # Each invariant returns a (possibly empty) list of human-readable problems
   # for one profile; a violation names the profile and the rule it broke.
   problemsFor = name: home: let
     p = home.config.dotfiles.profile;
+    nixglPkgs = home.config.targets.genericLinux.nixGL.packages;
+    installedMesaDemos = lib.findFirst (pkg: lib.getName pkg == lib.getName pkgs.mesa-demos) null home.config.home.packages;
+    mesaDemosIsUnwrapped =
+      installedMesaDemos
+      != null
+      && builtins.unsafeDiscardStringContext installedMesaDemos.drvPath == plainMesaDemosDrv;
+    hasNixGLMesa = lib.any (pkg: (pkg.name or "") == "nixGLMesa") home.config.home.packages;
+    zedActivationData = builtins.unsafeDiscardStringContext home.config.home.activation.zedSettingsActivation.data;
+    usesCanonicalZedSettings = lib.hasInfix canonicalZedPath zedActivationData;
   in
-    lib.optional (p.managePlasmaPanels && p.desktop != "plasma")
-    "${name}: managePlasmaPanels is set on a ${p.desktop} profile — only Plasma profiles import plasma-manager"
-    ++ lib.optional (p.desktop == "plasma" && !(builtins.hasAttr p.username (import ../plasma/machines.nix)))
-    "${name}: Plasma profile has no plasma/machines.nix entry — plasma/default.nix cannot evaluate without its touchpads, mice, and xwaylandScale"
-    ++ lib.optional ((home.config.home.sessionVariables.NIX_PATH or null) != (home.config.systemd.user.sessionVariables.NIX_PATH or null))
-    "${name}: home.sessionVariables.NIX_PATH and systemd.user.sessionVariables.NIX_PATH disagree";
-  problems = lib.concatLists (lib.mapAttrsToList problemsFor homes);
+    # Force activationPackage evaluation so probe evaluation errors fail here.
+    builtins.seq home.activationPackage.drvPath (
+      lib.optional (p.managePlasmaPanels && p.desktop != "plasma")
+      "${name}: managePlasmaPanels is set on a ${p.desktop} profile — only Plasma profiles import plasma-manager"
+      ++ lib.optional (p.desktop == "plasma" && !(builtins.hasAttr p.username (import ../plasma/machines.nix)))
+      "${name}: Plasma profile has no plasma/machines.nix entry — plasma/default.nix cannot evaluate without its touchpads, mice, and xwaylandScale"
+      ++ lib.optional ((home.config.home.sessionVariables.NIX_PATH or null) != (home.config.systemd.user.sessionVariables.NIX_PATH or null))
+      "${name}: home.sessionVariables.NIX_PATH and systemd.user.sessionVariables.NIX_PATH disagree"
+      ++ lib.optional (p.isNixOS == home.config.targets.genericLinux.enable)
+      "${name}: targets.genericLinux.enable must be the opposite of dotfiles.profile.isNixOS"
+      ++ lib.optional ((nixglPkgs == null) != p.isNixOS)
+      "${name}: targets.genericLinux.nixGL.packages must be null iff dotfiles.profile.isNixOS holds"
+      ++ lib.optional (mesaDemosIsUnwrapped != p.isNixOS)
+      "${name}: mesa-demos must be unwrapped iff dotfiles.profile.isNixOS holds"
+      ++ lib.optional (hasNixGLMesa == p.isNixOS)
+      "${name}: nixGLMesa script must be installed iff !dotfiles.profile.isNixOS"
+      ++ lib.optional (usesCanonicalZedSettings != p.isNixOS)
+      "${name}: zedSettingsActivation must deploy canonical unwrapped settings iff dotfiles.profile.isNixOS holds"
+    );
+  problems = lib.concatLists (lib.mapAttrsToList problemsFor allHomes);
 in {
   # TOML parsing cannot tell whether this tealdeer build supports a selected
   # TLS backend. Even an offline invocation processes that setting.
@@ -44,7 +73,7 @@ in {
     script =
       if problems == []
       then ''
-        echo 'profile invariants hold for: ${lib.concatStringsSep ", " (lib.attrNames homes)}'
+        echo 'profile invariants hold for: ${lib.concatStringsSep ", " (lib.attrNames allHomes)}'
       ''
       else ''
         ${lib.concatMapStringsSep "\n" (p: "echo ${lib.escapeShellArg p} >&2") problems}

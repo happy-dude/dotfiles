@@ -9,16 +9,20 @@ what each module deploys.
 - `flake.nix` declares per-user Home Manager outputs through `mkHome`, applied
   to an explicit per-machine capability record (`username`, `desktop`,
   `nixPackage`, and the `hasFlatpak` / `hasSolaar` / `hasRustup` / `hostFcitx` /
-  `managePlasmaPanels` facts): `homeConfigurations."schan"` is the personal
-  Fedora Kinoite (KDE Plasma) profile at `/home/schan`, and
+  `managePlasmaPanels` / `isNixOS` facts): `homeConfigurations."schan"` is the
+  personal Fedora Kinoite (KDE Plasma) profile at `/home/schan`, and
   `homeConfigurations."stachan"` is the work GNOME profile at `/home/stachan`.
-  Both are `x86_64-linux` Home Manager configurations for generic Linux rather
-  than NixOS. `schan` sets `nixPackage = null` so Home Manager retains the
-  host-provided Determinate Nix installation. On `stachan`, Home Manager uses
-  the selected Nix package to validate settings and supply completions; that
-  selection does not replace the host's `nix` executable. Each machine switches
-  its own output (`.#schan` / `.#stachan`); `scripts/update.sh` defaults to
-  `.#$(whoami)`.
+  Both are `x86_64-linux` profiles currently setting `isNixOS = false` (generic
+  Linux); setting `isNixOS = true` disables `targets.genericLinux` and
+  nixGL/nixVulkan wrapping while Ghostty and Kwi retain absolute launcher path
+  repairs (Zed uses unmodified `pkgs.zed-editor`), and `checks/profiles.nix`
+  plus `ghostty/check.nix` verify a synthetic `schan`-based `isNixOS = true`
+  probe on every `nix flake check`. `schan` sets `nixPackage = null` so Home
+  Manager retains the host-provided Determinate Nix installation. On `stachan`,
+  Home Manager uses the selected Nix package to validate settings and supply
+  completions; that selection does not replace the host's `nix` executable. Each
+  machine switches its own output (`.#schan` / `.#stachan`); `scripts/update.sh`
+  defaults to `.#$(whoami)`.
 - On Kinoite, Determinate Nix runs natively on the host. Its persistent store at
   `/var/home/nix` is mounted at `/nix` before the daemon starts, while the
   OSTree/composefs root remains read-only. The former `nix-toolbox-42` container
@@ -79,9 +83,19 @@ what each module deploys.
   persisted `fish_user_paths` left in `fish_variables`; run
   `set -e fish_user_paths` once on such a host.
 - `roswell/default.nix` applies the locked `roswell_src` source override and
-  installs Roswell. `virtme-ng/default.nix` builds `virtme_ng_src` with its
-  runtime helpers on `PATH` and installs `vng`. Ghidra comes from the locked
-  Nixpkgs package set rather than a Flatpak or mutable installer.
+  installs Roswell. `virtme-ng/package.nix` builds `virtme_ng_src` with its
+  runtime helpers on `PATH`, shared between `virtme-ng/default.nix` and
+  `devShells.kernel`. Ghidra comes from the locked Nixpkgs package set rather
+  than a Flatpak or mutable installer.
+- `devshells/default.nix` exposes self-contained on-demand `devShells`
+  (`nix develop ~/dotfiles#<name>`) for `kernel`, `sicp`, `windows`,
+  `reversing`, `xv6`, `gameboy`, `chess`, and `music` outside the daily Home
+  Manager closure. Launch editors from inside the shell so they inherit its
+  `PATH` and hooks (`sicp` needs a one-time `raco pkg install --auto sicp`
+  inside the shell; on generic Linux, GUI Wine and Game Boy emulators use the
+  profile's `nixGLMesa` launcher). `devshells/check.nix` verifies the declared
+  shell names, shared `virtme-ng` derivation identity across all profiles, and
+  exported `PLTUSERHOME` / `WINEPREFIX` values.
 - `home.nix` is the entry module: it lists top-level packages, sets the shared
   `home.stateVersion = "26.11"` compatibility floor, and sets up plain-file
   symlinks for the repo-root `.clang-format`, `.editorconfig`, and
@@ -148,7 +162,8 @@ what each module deploys.
   profiles install the same wrapper as `treefmt`, plus `alejandra`, which nixd
   runs when CoC or Emacs formats a Nix file.
 - `nix/default.nix` pins both the `nixpkgs` registry entry and legacy `NIX_PATH`
-  lookup to the locked root input. It optionally includes the untracked
+  lookup to the locked root input and sets `max-jobs = auto` so independent
+  derivations build concurrently. It optionally includes the untracked
   `~/.config/nix/local.conf` for per-machine access tokens and client settings;
   `nix/local.conf.example` is the non-secret template. This flake does not use
   channels.

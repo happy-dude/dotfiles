@@ -319,6 +319,14 @@ cross-module design rationale at the single natural change point, or in one
 focused design note referenced from the affected files rather than maintaining
 duplicate explanations.
 
+For a nontrivial subsystem or state machine, open with a "big theory statement"
+— a concise theory of operation explaining the invariants, transitions, and
+locking or ownership model (as in illumos's
+[`rwlock.c`](https://github.com/illumos/illumos-gate/blob/45a931d1dc0d5f5aa8a69c6300fb06acafc77078/usr/src/uts/common/os/rwlock.c#L43)).
+Writing or editing comments is itself a self-review gate: when an assistant
+drafts prose around code, verify the mechanism first-hand and strip generic
+phrasing before keeping it.
+
 ### Guide and checklist comments
 
 A comment describing what happens is useful when it summarizes a coherent stage,
@@ -385,6 +393,15 @@ meaning, register, and natural voice rather than adding a generic polish.
   ambiguous references, unsupported emphasis, repeated explanations, and changes
   in meaning or voice. Respect the reader's knowledge without omitting necessary
   context or adding unsolicited opinion.
+- Keep living documents, plans, and comments focused on the final state and
+  durable constraints rather than discarded attempts, removed-item changelogs,
+  war stories, or meta-narration about how the document is organized; keep
+  session iteration history in conversation replies. Avoid punchy slogans,
+  dramatic antithesis, and motivational filler in favor of plain descriptive
+  headings.
+- Before committing to a schedule, budget, or scope, verify primary-source sizes
+  and rates (such as page counts, durations, or quotas) against the available
+  time or resource cap instead of estimating by item count.
 
 These are contextual choices, not bans on passive voice, sentence-ending
 prepositions, split infinitives, dialect, or deliberate literary effects. Follow
@@ -423,7 +440,9 @@ implementation details a mock can assert.
   properties, or a simple reference implementation. Round trips can hide
   matching bugs in two components, an old version's output is not automatically
   correct, and independent implementations or models can still share the same
-  misreading of an ambiguous specification.
+  misreading of an ambiguous specification. Guard against tautological checks
+  when code and tests are generated together: identify a concrete broken
+  mutation that would make each check fail.
 - Exercise meaningful error paths with bounded fault injection or small test
   capacities where appropriate. Keep those controls isolated from production;
   never weaken a safety guard merely to make a test reach later code.
@@ -545,6 +564,27 @@ or a particular UI architecture.
 - Neither novelty nor age establishes quality. Compare the real benefit with the
   dependency, migration, operational, and maintenance costs.
 
+## Prepare and conduct technical reviews
+
+Review is shared responsibility for the artifact, starting with human
+self-review. Before asking others to read a change:
+
+- **Orient the reviewer.** Point to the highest-risk hunks and the mechanical or
+  refactored ones, describe reversibility and how failures would be debugged,
+  state what review already happened (self-review, pair review, or model
+  passes), and list open questions.
+- **Check beyond literal correctness.** Look for missed sibling doppelgangers,
+  cliffy or accidentally quadratic paths, and accidental complexity — run a
+  deliberate simplification pass (such as
+  [`write-it-normal`](https://github.com/hawkw/prompts/tree/main/skills/write-it-normal))
+  when an LLM assisted with the change.
+- **Keep review communication human-authored.** Never paste raw LLM review
+  output onto a review, even attributed; verify, prioritize, and write review
+  comments and replies in your own voice.
+- **Match the mechanism to the risk.** Asynchronous review is the default, but a
+  synchronous walkthrough fits irreversible or high-stakes changes, and early
+  design review catches structural mistakes before code exists.
+
 ## References
 
 - John Ousterhout, _A Philosophy of Software Design_, second edition (2021).
@@ -569,6 +609,10 @@ or a particular UI architecture.
   (Manning, 2025). Review preparation, specific and actionable feedback,
   blocking vs non-blocking scope, working agreements, and using automated and AI
   checks without surrendering human judgment.
+- Bryan Cantrill,
+  [Oxide RFD 801: Technical Review at Oxide](https://rfd.shared.oxide.computer/rfd/0801).
+  Primacy of artifacts, reviewer orientation, risk and reversibility,
+  tautological verification, big theory statements, and LLM review hygiene.
 - W. J. King, _The Unwritten Laws of Engineering_, American Society of
   Mechanical Engineers, originally published in _Mechanical Engineering_,
   May–July 1944, and the revised excerpts with James G. Skakoon in _Mechanical

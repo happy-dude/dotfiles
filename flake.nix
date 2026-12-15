@@ -162,7 +162,7 @@
         ghostty.overlays.default
         (import ./kwi/overlay.nix {
           src = inputs.kwi_src;
-          inherit (ghostty.packages.${system}) libghostty-vt;
+          inherit ghostty;
         })
       ];
     };
@@ -180,6 +180,7 @@
         hasSolaar = true;
         hostFcitx = true;
         managePlasmaPanels = false;
+        isNixOS = false;
       };
       stachan = {
         username = "stachan";
@@ -190,13 +191,17 @@
         hasSolaar = false;
         hostFcitx = false;
         managePlasmaPanels = false;
+        isNixOS = false;
       };
     };
+    # Import nixGL once against this flake's pkgs so genericLinux profiles share
+    # one evaluation without instantiating nixpkgs a second time.
+    nixglPackages.${system} = import inputs.nixgl {inherit pkgs;};
     # Build a Home Manager config from a machine's capability record.
     mkHome = profile:
       home-manager.lib.homeManagerConfiguration {
         inherit pkgs;
-        extraSpecialArgs = {inherit inputs profile;};
+        extraSpecialArgs = {inherit inputs nixglPackages profile;};
 
         modules =
           [
@@ -248,16 +253,27 @@
           ++ lib.optional (profile.desktop == "plasma") ./kwi/preferences.nix;
       };
     homes = lib.mapAttrs (_: mkHome) profiles;
+    # Synthetic NixOS fixture built from schan (the profile scheduled to move)
+    # so Plasma, Flatpak, Solaar, host-provided Nix, and every isNixOS gate
+    # stay verified on every check before any live profile flips.
+    nixosProbe = mkHome (profiles.schan // {isNixOS = true;});
+    devShells = import ./devshells {inherit inputs pkgs;};
     treefmtConfig = import ./treefmt.nix {
       inherit pkgs self treefmt-nix;
     };
     checksConfig = import ./checks {
-      inherit homes lib pkgs self;
+      inherit devShells homes lib nixosProbe pkgs profiles self;
       treefmtChecks = treefmtConfig.checks;
     };
   in {
     homeConfigurations = homes;
-    packages.${system}.home-manager = home-manager.packages.${system}.home-manager;
+    devShells.${system} = devShells;
+    # Build against this flake's pkgs instead of home-manager.packages.${system}
+    # so nixpkgs is not instantiated a second time. Mirrors home-manager's
+    # flake.nix `packages.*.home-manager` call; recheck when updating home-manager.
+    packages.${system}.home-manager = pkgs.callPackage "${home-manager}/home-manager" {
+      path = "${home-manager}";
+    };
     formatter.${system} = treefmtConfig.formatter;
 
     checks.${system} = checksConfig;

@@ -20,6 +20,7 @@ in {
         "nix-command"
         "flakes"
       ];
+      max-jobs = "auto";
     };
   };
 
@@ -40,6 +41,7 @@ in {
   xdg.configFile."nix/nix.conf" = lib.mkIf hostProvidedNix {
     text = ''
       extra-experimental-features = nix-command flakes
+      max-jobs = auto
       !include ${localConfig}
     '';
   };

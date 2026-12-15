@@ -69,10 +69,14 @@ For English prose, give each paragraph a clear point and use concrete nouns and
 verbs. Keep related words close, references unambiguous, and related ideas
 parallel. Prefer active voice when the actor matters; retain passive voice when
 it gives the right focus. Revise organization before phrasing, and cut filler or
-repetition without losing meaning, evidence, or uncertainty. Explain unfamiliar
-abbreviations rather than taking shortcuts at the reader's expense. Do not
-impose English usage conventions on other languages or erase deliberate dialect
-or literary effects.
+repetition without losing meaning, evidence, or uncertainty. Describe the final
+state and durable constraints in living documents, plans, and comments; omit
+discarded paths, removed-item changelogs, war stories, and meta-narration about
+document layout. Avoid punchy slogans, dramatic antithesis, and motivational
+filler; open with the current state and use plain descriptive headings. Explain
+unfamiliar abbreviations rather than taking shortcuts at the reader's expense.
+Do not impose English usage conventions on other languages or erase deliberate
+dialect or literary effects.
 
 Make feedback specific to the text, not a judgment of its author. State what
 should change, the effect on a reader, and a useful alternative that satisfies

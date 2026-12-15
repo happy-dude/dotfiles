@@ -4,37 +4,47 @@
   pkgs,
   ...
 }: let
+  inherit (config.dotfiles.profile) isNixOS;
   nixglEnvironment = import ../lib/nixgl-environment.nix;
-  ghosttyWrapped = (config.lib.nixGL.wrap pkgs.ghostty).overrideAttrs (old: {
-    # Ghostty's Zig 0.17 templates use bare commands, which activation cannot
-    # find without a Nix PATH. Normalize them after nixGL has wrapped the binary
-    # and rewritten any absolute paths from older Ghostty builds.
-    # ref: https://github.com/ghostty-org/ghostty/commit/aa57f1f41503139fd1cc388fb923de19977e7e91
-    buildCommand =
-      old.buildCommand
-      + ''
-        for resource in \
-          share/applications/com.mitchellh.ghostty.desktop \
-          share/dbus-1/services/com.mitchellh.ghostty.service \
-          share/systemd/user/app-com.mitchellh.ghostty.service
-        do
-          sed -E "s@^(Exec|TryExec|ExecStart)=ghostty( |$)@\\1=$out/bin/ghostty\\2@" \
-            "$out/$resource" > "$out/$resource.tmp"
-          mv "$out/$resource.tmp" "$out/$resource"
-        done
-      '';
-  });
+  ghosttyBase = config.lib.nixGL.wrap pkgs.ghostty;
+  # Ghostty's Zig 0.17 templates use bare commands, which activation cannot
+  # find without a Nix PATH. Normalize them on top of whichever base package
+  # config.lib.nixGL.wrap returns (wrapped on generic Linux, plain on NixOS).
+  # ref: https://github.com/ghostty-org/ghostty/commit/aa57f1f41503139fd1cc388fb923de19977e7e91
+  ghosttyPackage = pkgs.symlinkJoin {
+    name = ghosttyBase.name;
+    paths = [ghosttyBase];
+    inherit (ghosttyBase) meta;
+    # Forward extra outputs (such as `vim` for installVimSyntax) from the base package.
+    passthru =
+      (ghosttyBase.passthru or {})
+      // lib.genAttrs
+      (lib.filter (o: o != "out" && ghosttyBase ? ${o}) (ghosttyBase.outputs or []))
+      (o: ghosttyBase.${o});
+    postBuild = ''
+      for resource in \
+        share/applications/com.mitchellh.ghostty.desktop \
+        share/dbus-1/services/com.mitchellh.ghostty.service \
+        share/systemd/user/app-com.mitchellh.ghostty.service
+      do
+        rm "$out/$resource"
+        sed -E \
+          -e "s@^(Exec|TryExec|ExecStart)=(/nix/store/[^[:space:]]+/bin/ghostty|ghostty)( |$)@\\1=$out/bin/ghostty\\3@" \
+          "${ghosttyBase}/$resource" > "$out/$resource"
+      done
+    '';
+  };
 
-  # The terminal runs under nixGLIntel; its shell and everything started from
-  # it are host programs. Inherited values are discarded, not restored.
-  fishWithoutGraphicsOverrides = pkgs.writeShellScriptBin "fish" ''
-    unset ${lib.concatStringsSep " " nixglEnvironment.gl}
+  # Always expose a single executable path for Ghostty's `command` setting.
+  # On generic Linux, discard inherited nixGL overrides before launching Fish.
+  fishLauncher = pkgs.writeShellScriptBin "fish" ''
+    ${lib.optionalString (!isNixOS) "unset ${lib.concatStringsSep " " nixglEnvironment.gl}"}
     exec ${pkgs.fish}/bin/fish --login "$@"
   '';
 in {
   programs.ghostty = {
     enable = true;
-    package = ghosttyWrapped;
+    package = ghosttyPackage;
 
     enableFishIntegration = true;
     enableZshIntegration = true;
@@ -44,7 +54,7 @@ in {
     settings = {
       #command = ${pkgs.zsh} --login -c 'tmux attach -t "mux" || tmux new -s "mux"';
       #command = ${pkgs.zsh} --login;
-      command = "${fishWithoutGraphicsOverrides}/bin/fish";
+      command = "${fishLauncher}/bin/fish";
 
       # https://ghostty.org/docs/features/shell-integration
       shell-integration-features = "ssh-terminfo,ssh-env";

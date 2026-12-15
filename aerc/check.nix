@@ -2,7 +2,6 @@
   homes,
   lib,
   pkgs,
-  self,
 }: let
   mkCheck = import ../lib/mkCheck.nix {inherit pkgs;};
 
@@ -16,7 +15,7 @@
     export HOME="$TMPDIR/${profile}"
     mkdir -p "$HOME"
     PATH="${aerc}/libexec/aerc/filters:$PATH" \
-      python3 ${./check_config.py} ${self}/aerc/.config/aerc/aerc.conf \
+      python3 ${./check_config.py} ${./.config/aerc/aerc.conf} \
         ${deployed "aerc.conf"} ${deployed "binds.conf"} \
         ${deployed "accounts.conf"} ${lib.escapeShellArg directory}
     timeout -k 2s 45s bash ${./check_delete.sh} ${lib.getExe aerc} ${deployed "binds.conf"}

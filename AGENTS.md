@@ -192,9 +192,11 @@ the document that covers it:
     what the owner did, wrote, or offers to do, such as the assistance
     disclosure line.
   - Prefer everyday words and short sentences to formal connectives, and do not
-    end by restating what was just said. The general rules for clear prose are
-    in the design notes; this list covers only what makes the writing sound like
-    the owner.
+    end by restating what was just said. Avoid punchy slogans, dramatic
+    antithesis, and motivational filler; use plain descriptive headings, and
+    keep session iteration notes in chat rather than in living documents or
+    commits. The general rules for clear prose are in the design notes; this
+    list covers only what makes the writing sound like the owner.
 - These are good examples of that voice. Take the style from them, not their
   typos, old workarounds, or claims that have since changed; a date alone does
   not establish whether a passage was written without assistance.
@@ -226,7 +228,12 @@ the document that covers it:
     explains the need from the team's side and states the limit it accepts.
   - The
     [cpupower CFLAGS patch](https://lore.kernel.org/all/20231127212049.455008-1-schan@cloudflare.com/)
-    illustrates concise patch rationale, and the
+    ([GitHub mirror `0086ffec768b`](https://github.com/torvalds/linux/commit/0086ffec768b);
+    `lore.kernel.org` may require an Anubis proof-of-work challenge) illustrates
+    concise two-sentence patch rationale: "Allow user to specify outside CFLAGS
+    values as make argument" / "Corrects an issue where CFLAGS is passed as a
+    make argument for cpupower, but bench's makefile does not inherit and append
+    to them." The
     [Falco syscall configuration documentation](https://github.com/falcosecurity/falco/pull/2515)
     explains context, defaults, and configuration choices.
   - The
@@ -284,14 +291,12 @@ the document that covers it:
   finish all reachable work and report what is blocked, what was checked and
   tried, the exact missing prerequisite, and a concrete recommended next step
   with its tradeoffs.
-- Before requesting review, review the diff yourself. Keep the change focused,
-  supply the context that matches the change (symptom, root cause, and
-  regression risk for a bug fix; acceptance criteria, ownership, invariants, and
-  rejected alternatives for a feature or design change; affected consumers and
-  migration for a breaking change; dependency map and reading order for a larger
-  series), and state what was tested and what was not. Let formatters, linters,
-  and automated checks handle mechanical issues so reviewers can spend their
-  time on behavior, design, and maintainability.
+- Before requesting review, review the diff yourself (including sibling
+  doppelgangers and accidental complexity). Keep the change focused, orient
+  reviewers to the riskiest hunks, reversibility, prior review, and what was or
+  was not tested, and supply context matching the change (symptom/root cause for
+  fixes; invariants/tradeoffs for features; migration for breaking changes;
+  reading order for series). Let automated checks handle mechanical issues.
 - Review the code, not the author. Make comments specific and explain the
   consequence, with a useful alternative where possible. Separate blocking
   correctness, security, regression, and maintainability defects from
@@ -300,11 +305,11 @@ the document that covers it:
 - Keep the feedback loop manageable: address or explain each substantive
   finding, group duplicates, and move unrelated improvements out of the review.
   The author owns the revision and verification; reviewers own the evidence
-  behind their comments. Automated or model-generated approval is not a
-  substitute for that judgment. refs: Adrienne Braganza's
-  [Looks Good to Me](https://www.manning.com/books/looks-good-to-me) and its
-  public
-  [working-agreement template](https://github.com/adriennetacke/lgtm-extras/blob/main/Templates/starter-team-working-agreement.md).
+  behind their comments. Never paste raw LLM review output onto a review;
+  verify, prioritize, and write review comments and replies in your own voice.
+  refs: [Looks Good to Me](https://www.manning.com/books/looks-good-to-me)
+  ([template](https://github.com/adriennetacke/lgtm-extras/blob/main/Templates/starter-team-working-agreement.md))
+  and [Oxide RFD 801](https://rfd.shared.oxide.computer/rfd/0801).
 - Before requesting a change, decide whether it belongs in this patch or a
   follow-up, and mark whether it is blocking or non-blocking. State what should
   change, why, and what result would satisfy it. If an exchange is not resolving
@@ -361,11 +366,13 @@ the document that covers it:
   that tests verify both the intended change and the state that must remain
   unchanged, and check examples against current APIs and project constraints
   before using them.
-- Prefer adding packages to `home.nix`'s `home.packages` list (or to a module's
-  `default.nix`) over installing system-wide. Resolve binary collisions
-  explicitly with `lib.hiPrio` / `lib.lowPrio` as already done for `gcc` /
-  `clang` / `llvm` in `home.nix` and for `clang-tools` in
-  `lib/language-servers.nix`.
+- Prefer adding daily packages to `home.nix`'s `home.packages` list (or to a
+  module's `default.nix`) over installing system-wide, and place seasonal or
+  cross-compilation toolchains in on-demand `devshells/` instead of the daily
+  closure. Resolve binary collisions explicitly with `lib.hiPrio` /
+  `lib.lowPrio` in `home.packages` (and list order in `mkShell`) as already done
+  for `gcc` / `clang` / `llvm` and `sparse` / `smatch` in `home.nix` and for
+  `clang-tools` in `lib/language-servers.nix`.
 - Prefer Nix for declarations, dependency wiring, and derivations. Put
   nontrivial file or state transformations in typed Python source beside the
   owning module, package them with `pkgs.writers.writePython3Bin`, and pass

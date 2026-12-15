@@ -22,3 +22,10 @@
 # 	gpgSign = true
 # [gpg]
 # 	format = ssh
+
+# Plain-text patch mail (used by `git send-email` and `b4 send`).
+# [sendemail]
+# 	smtpserver = smtp.example.com
+# 	smtpuser = you@example.com
+# 	smtpencryption = tls
+# 	smtpserverport = 587

@@ -4,9 +4,11 @@
   pkgs,
   ...
 }: let
+  inherit (config.dotfiles.profile) isNixOS;
   zedSettingsMaterializer = import ./materializer.nix {inherit pkgs;};
   managedSettings = import ./settings.nix {
     inherit lib pkgs;
+    stripGraphicsEnv = !isNixOS;
   };
   jsonFormat = pkgs.formats.json {};
   staticSettings = jsonFormat.generate "zed-user-settings" managedSettings;
@@ -15,7 +17,7 @@
   # graphics environment of every other nixGL-wrapped application.
   # Both profiles select Mesa; nixVulkanIntel supplies all Mesa ICDs.
   nixVulkan = config.targets.genericLinux.nixGL.packages.${pkgs.stdenv.hostPlatform.system}.nixVulkanIntel;
-  zedPackage = (config.lib.nixGL.wrap pkgs.zed-editor).overrideAttrs (old: {
+  zedWrapped = (config.lib.nixGL.wrap pkgs.zed-editor).overrideAttrs (old: {
     # HM's generated launcher execs the original CLI by absolute path. Rename
     # only that script so the CLI keeps its executable-relative libexec lookup.
     buildCommand =
@@ -45,6 +47,10 @@
         done
       '';
   });
+  zedPackage =
+    if isNixOS
+    then pkgs.zed-editor
+    else zedWrapped;
 in {
   home.packages = [zedPackage];
 

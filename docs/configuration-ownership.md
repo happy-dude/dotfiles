@@ -80,19 +80,27 @@ and installs StyLua's config under `~/.config/stylua`.
   email differ per box; template in `git/local.config.example`. Home Manager
   writes `~/.config/git/config`, which an unmanaged `~/.gitconfig` silently
   overrides (git reads it last).
-- **`xdg/`** owns generic-Linux XDG integration plus the nixGL-wrapped Solaar
-  package and its `schan`-only autostart entry.
-- **`kwi/`** installs Kwi. The desktop entry starts the nixGL-wrapped terminal
-  even without a Nix `PATH`. Kwi keeps the graphics environment for rendering;
-  its shells, `kwi -e` commands and splits lose the inherited nixGL variables,
-  except one that the preset sets itself. The Qt wrapper's `QT_PLUGIN_PATH`,
-  `NIXPKGS_QT6_QML_IMPORT_PATH` and `XDG_DATA_DIRS` entries still reach them;
-  whether that breaks host Qt programs was not checked. On Plasma,
-  `kwiterminalrc`, `kwirc` and the login Fish preset stay writable; activation
-  resets only the declared keys. Kwi uses Ghostty’s font and size, Gruvbox Dark
-  and a top tab bar even for one tab. Qt supplies selection colors. Fish
-  completes `kwi --split` with pane directions and `kwi --workdir` with
-  directories. After the program name, its own completions take over.
+- **`xdg/`** owns XDG integration (`targets.genericLinux.enable = !isNixOS`)
+  plus Solaar (nixGL-wrapped when `!isNixOS`) and its `hasSolaar`-gated
+  autostart entry.
+- **`devshells/`** owns the flake's on-demand `devShells` (`kernel`, `sicp`,
+  `windows`, `reversing`, `xv6`, `gameboy`, `chess`, `music`). `sicp` supplies
+  `mit-scheme` and `racket` for Neovim Conjure's built-in `.scm`/`.rkt` clients
+  when Neovim is launched inside the shell, without adding them to
+  `home.packages`.
+- **`kwi/`** installs Kwi (nixGL-wrapped on generic Linux, plain on NixOS,
+  retaining its absolute `Exec=` desktop entry on both). The desktop entry
+  starts the terminal even without a Nix `PATH`. On generic Linux, Kwi keeps the
+  graphics environment for rendering; its shells, `kwi -e` commands and splits
+  lose the inherited nixGL variables, except one that the preset sets itself.
+  The Qt wrapper's `QT_PLUGIN_PATH`, `NIXPKGS_QT6_QML_IMPORT_PATH` and
+  `XDG_DATA_DIRS` entries still reach them; whether that breaks host Qt programs
+  was not checked. On Plasma, `kwiterminalrc`, `kwirc` and the login Fish preset
+  stay writable; activation resets only the declared keys. Kwi uses Ghostty’s
+  font and size, Gruvbox Dark and a top tab bar even for one tab. Qt supplies
+  selection colors. Fish completes `kwi --split` with pane directions and
+  `kwi --workdir` with directories. After the program name, its own completions
+  take over.
 
   Press Ctrl+grave, then `n` or `t` for a new window or tab, `1`–`8` to select a
   tab, `a`/`y`/`p` to select all, copy or paste, or `r` to reset. Ctrl+Shift+V
@@ -106,12 +114,14 @@ and installs StyLua's config under `~/.config/stylua`.
   text bindings and SSH terminfo and environment setup stay in Ghostty.
 
 - **`zed/`** is a Home Manager module that installs `pkgs.zed-editor`
-  (`zeditor`) on both profiles, wrapped with `config.lib.nixGL.wrap` and a
-  Zed-local `nixVulkanIntel` launcher while keeping the global `nixGL` Vulkan
-  switch disabled so other wrapped applications stay unchanged. The package
-  build rewrites its desktop entries to invoke the wrapped store `zeditor` path
-  directly. `zed/.config/zed/settings.json` is the canonical declarative source
-  for managed keys; `zed/settings.nix` only adapts the configured terminal shell
+  (`zeditor`) on both profiles — wrapped with `config.lib.nixGL.wrap` and a
+  Zed-local `nixVulkanIntel` launcher on generic Linux (leaving global `nixGL`
+  Vulkan disabled), and unwrapped without child-environment scrubbing when
+  `isNixOS = true`. On generic Linux, the wrapped package build rewrites its
+  desktop entries to invoke the store `zeditor` wrapper directly; on NixOS,
+  unmodified `pkgs.zed-editor` relies on the profile `PATH`.
+  `zed/.config/zed/settings.json` is the canonical declarative source for
+  managed keys; `zed/settings.nix` only adapts the configured terminal shell
   (preserving its `fish` basename so Zed still recognizes the shell dialect) and
   declared ACP servers (such as OpenCode) through `zed/host-command.nix`, which
   strips the wrapper's GL and Vulkan variables, named in

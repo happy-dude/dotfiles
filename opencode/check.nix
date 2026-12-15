@@ -2,7 +2,6 @@
   homes,
   lib,
   pkgs,
-  self,
 }: let
   mkCheck = import ../lib/mkCheck.nix {inherit pkgs;};
   inherit (import ../lib/homes.nix {inherit lib;}) shared;
@@ -91,7 +90,7 @@ in
           ${cli}
         check-jsonschema \
           --schemafile ${opencode}/share/config.json \
-          ${settings} ${self}/opencode.json
+          ${settings} ${../opencode.json}
         check-jsonschema \
           --schemafile ${opencode}/share/theme.json \
           ${theme} ${mixTheme}
@@ -223,7 +222,7 @@ in
         rm "$OPENCODE_CONFIG"
 
         mkdir project
-        install -m 0600 ${self}/opencode.json project/opencode.json
+        install -m 0600 ${../opencode.json} project/opencode.json
         (
           cd project
           opencode debug config >../project.json
@@ -232,7 +231,7 @@ in
         # The pin normalizes these declarations, but does not dispatch LSP
         # diagnostics from edit/write. Test discovery and PATH only, not a
         # running server. Do not let missing entries make the loop vacuous.
-        jq -e --arg path "$project_path" --slurpfile declared ${self}/opencode.json '
+        jq -e --arg path "$project_path" --slurpfile declared ${../opencode.json} '
           any(.[]; .type == "document" and .path == $path and .info.lsp == $declared[0].lsp)
         ' project.json >/dev/null
         missing=$(

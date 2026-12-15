@@ -72,11 +72,19 @@ in {
         made in the session.
       '';
     };
+
+    isNixOS = mkOption {
+      type = types.bool;
+      description = ''
+        The host runs NixOS, so generic-Linux XDG integration and nixGL
+        wrappers are omitted.
+      '';
+    };
   };
 
   config = {
     dotfiles.profile = {
-      inherit (profile) username desktop nixPackage hasRustup hasFlatpak hasSolaar hostFcitx managePlasmaPanels;
+      inherit (profile) username desktop nixPackage hasRustup hasFlatpak hasSolaar hostFcitx managePlasmaPanels isNixOS;
       hostProvidedNix = profile.nixPackage == null;
     };
 

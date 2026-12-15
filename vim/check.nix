@@ -2,9 +2,12 @@
   homes,
   lib,
   pkgs,
-  self,
 }: let
   mkCheck = import ../lib/mkCheck.nix {inherit pkgs;};
+  vimSrc = lib.fileset.toSource {
+    root = ./..;
+    fileset = ./.;
+  };
   languageServers = import ../lib/language-servers.nix {inherit lib pkgs;};
   rainbowColours = pkgs.writeText "rainbow-delimiters.json" (
     builtins.toJSON (import ../lib/rainbow-delimiters.nix)
@@ -73,7 +76,7 @@
             --headless \
             -u NONE \
             -i NONE \
-            -l ${self}/vim/tests/matchtag.lua
+            -l ${vimSrc}/vim/tests/matchtag.lua
 
       '';
     };
@@ -153,8 +156,8 @@ in {
       # search.vim locates the repository from its own store path.
       export HOME="$PWD/home"
       mkdir -p "$HOME"
-      vim -Nu NONE -i NONE -es -S ${self}/vim/tests/search.vim
-      nvim --headless -u NONE -i NONE -S ${self}/vim/tests/search.vim
+      vim -Nu NONE -i NONE -es -S ${vimSrc}/vim/tests/search.vim
+      nvim --headless -u NONE -i NONE -S ${vimSrc}/vim/tests/search.vim
     '';
   };
   editor-perl-substitute = mkCheck {
@@ -167,8 +170,8 @@ in {
     script = ''
       export HOME="$PWD/home"
       mkdir -p "$HOME"
-      vim -Nu NONE -i NONE -es -S ${self}/vim/tests/substitute.vim
-      nvim --headless -u NONE -i NONE -S ${self}/vim/tests/substitute.vim
+      vim -Nu NONE -i NONE -es -S ${vimSrc}/vim/tests/substitute.vim
+      nvim --headless -u NONE -i NONE -S ${vimSrc}/vim/tests/substitute.vim
     '';
   };
   editor-secret-state = mkCheck {

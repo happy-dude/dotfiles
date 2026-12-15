@@ -3,14 +3,21 @@
   lib,
   pkgs,
   inputs,
+  nixglPackages,
   ...
 }: let
   lessFlags = import ./lib/less-flags.nix;
   languageServers = import ./lib/language-servers.nix {inherit lib pkgs;};
+  inherit (config.dotfiles.profile) isNixOS;
 in {
-  targets.genericLinux.nixGL.packages = inputs.nixgl.packages;
-  targets.genericLinux.nixGL.defaultWrapper = "mesa";
-  targets.genericLinux.nixGL.installScripts = ["mesa"];
+  # Home Manager's config.lib.nixGL.wrap returns the package unchanged when
+  # targets.genericLinux.nixGL.packages is null, so this mkIf gates every
+  # plain config.lib.nixGL.wrap call across modules.
+  targets.genericLinux.nixGL = lib.mkIf (!isNixOS) {
+    packages = nixglPackages;
+    defaultWrapper = "mesa";
+    installScripts = ["mesa"];
+  };
 
   home = {
     # Only the Nix profile bin directories belong here, and only when the host
@@ -28,6 +35,7 @@ in {
       BUILDKIT_PROGRESS = "plain";
       DOCKER_BUILDKIT = "1";
       EDITOR = "nvim";
+      GDBHISTFILE = "${config.xdg.stateHome}/gdb_history";
       LESS = lessFlags;
       MANPAGER = "nvim +Man!";
       MANWIDTH = "80";
@@ -48,6 +56,7 @@ in {
         ast-grep
         autoconf
         automake
+        b4
         babelfish
         babashka
         bear
@@ -149,12 +158,17 @@ in {
         rustfmt
         sbcl
         shellcheck
+        # smatch is a sparse fork that also ships bin/{cgcc,semind,sparse} and
+        # their man1 pages; keep standalone sparse winning those names.
+        (lib.lowPrio smatch)
         sparse
         stow
         strace
         stress-ng
         texliveFull
+        tio
         tokei
+        trace-cmd
         traceroute
         tree
         tree-sitter
@@ -188,6 +202,7 @@ in {
 
         # graphical packages
         (config.lib.nixGL.wrap mesa-demos)
+        (config.lib.nixGL.wrap mpv)
         (config.lib.nixGL.wrap wine)
 
         # resolve collisions for generic binaries (cc, c++, ld, etc.)
