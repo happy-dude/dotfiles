@@ -1,4 +1,5 @@
 {
+  devShells,
   homes,
   lib,
   nixosProbe,
@@ -36,6 +37,7 @@ in
     (import ./workflow.nix {inherit pkgs self;})
     (import ../aerc/check.nix {inherit homes lib pkgs self;})
     (import ../agents/check.nix {inherit pkgs;})
+    (import ../devshells/check.nix {inherit devShells homes lib pkgs;})
     (import ../emacs/check.nix {inherit homes lib pkgs self;})
     (import ../ghostty/check.nix {
       homes = homes // {nixos-probe = nixosProbe;};

@@ -253,15 +253,17 @@
     # Evaluation-only fixture so the isNixOS = true branch stays verified
     # before any live profile switches to NixOS.
     nixosProbe = mkHome (profiles.schan // {isNixOS = true;});
+    devShells = import ./devshells {inherit inputs pkgs;};
     treefmtConfig = import ./treefmt.nix {
       inherit pkgs self treefmt-nix;
     };
     checksConfig = import ./checks {
-      inherit homes lib nixosProbe pkgs self;
+      inherit devShells homes lib nixosProbe pkgs self;
       treefmtChecks = treefmtConfig.checks;
     };
   in {
     homeConfigurations = homes;
+    devShells.${system} = devShells;
     packages.${system}.home-manager = home-manager.packages.${system}.home-manager;
     formatter.${system} = treefmtConfig.formatter;
 
