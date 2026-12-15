@@ -34,6 +34,7 @@ in {
       BUILDKIT_PROGRESS = "plain";
       DOCKER_BUILDKIT = "1";
       EDITOR = "nvim";
+      GDBHISTFILE = "${config.xdg.stateHome}/gdb_history";
       LESS = lessFlags;
       MANPAGER = "nvim +Man!";
       MANWIDTH = "80";

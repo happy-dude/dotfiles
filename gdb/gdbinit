@@ -1,2 +1,9 @@
 set disassembly-flavor intel
 set print pretty
+set pagination off
+# History path comes from GDBHISTFILE (${config.xdg.stateHome}/gdb_history).
+set history save on
+
+# Allow kernel GDB helpers per trusted build tree via CLI or an explicit `-x`
+# file rather than globally, e.g.:
+# gdb -iex 'add-auto-load-safe-path <kernel-build-dir>/vmlinux-gdb.py'
