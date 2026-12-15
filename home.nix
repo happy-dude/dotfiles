@@ -3,6 +3,7 @@
   lib,
   pkgs,
   inputs,
+  nixglPackages,
   ...
 }: let
   lessFlags = import ./lib/less-flags.nix;
@@ -13,7 +14,7 @@ in {
   # targets.genericLinux.nixGL.packages is null, so this mkIf gates every
   # plain config.lib.nixGL.wrap call across modules.
   targets.genericLinux.nixGL = lib.mkIf (!isNixOS) {
-    packages = inputs.nixgl.packages;
+    packages = nixglPackages;
     defaultWrapper = "mesa";
     installScripts = ["mesa"];
   };

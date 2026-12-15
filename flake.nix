@@ -162,7 +162,7 @@
         ghostty.overlays.default
         (import ./kwi/overlay.nix {
           src = inputs.kwi_src;
-          inherit (ghostty.packages.${system}) libghostty-vt;
+          inherit ghostty;
         })
       ];
     };
@@ -194,11 +194,14 @@
         isNixOS = false;
       };
     };
+    # Import nixGL once against this flake's pkgs so genericLinux profiles share
+    # one evaluation without instantiating nixpkgs a second time.
+    nixglPackages.${system} = import inputs.nixgl {inherit pkgs;};
     # Build a Home Manager config from a machine's capability record.
     mkHome = profile:
       home-manager.lib.homeManagerConfiguration {
         inherit pkgs;
-        extraSpecialArgs = {inherit inputs profile;};
+        extraSpecialArgs = {inherit inputs nixglPackages profile;};
 
         modules =
           [
@@ -250,8 +253,9 @@
           ++ lib.optional (profile.desktop == "plasma") ./kwi/preferences.nix;
       };
     homes = lib.mapAttrs (_: mkHome) profiles;
-    # Evaluation-only fixture so the isNixOS = true branch stays verified
-    # before any live profile switches to NixOS.
+    # Synthetic NixOS fixture built from schan (the profile scheduled to move)
+    # so Plasma, Flatpak, Solaar, host-provided Nix, and every isNixOS gate
+    # stay verified on every check before any live profile flips.
     nixosProbe = mkHome (profiles.schan // {isNixOS = true;});
     devShells = import ./devshells {inherit inputs pkgs;};
     treefmtConfig = import ./treefmt.nix {
@@ -264,7 +268,12 @@
   in {
     homeConfigurations = homes;
     devShells.${system} = devShells;
-    packages.${system}.home-manager = home-manager.packages.${system}.home-manager;
+    # Build against this flake's pkgs instead of home-manager.packages.${system}
+    # so nixpkgs is not instantiated a second time. Mirrors home-manager's
+    # flake.nix `packages.*.home-manager` call; recheck when updating home-manager.
+    packages.${system}.home-manager = pkgs.callPackage "${home-manager}/home-manager" {
+      path = "${home-manager}";
+    };
     formatter.${system} = treefmtConfig.formatter;
 
     checks.${system} = checksConfig;
