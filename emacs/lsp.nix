@@ -1,11 +1,8 @@
 {pkgs}: let
-  inherit
-    (import ../lib/language-servers.nix {
-      inherit pkgs;
-      lib = pkgs.lib;
-    })
-    bin
-    ;
+  inherit (import ../lib/language-servers.nix {
+    inherit pkgs;
+    lib = pkgs.lib;
+  }) bin;
   treesitGrammars = pkgs.emacsPackages.treesit-grammars.with-grammars (grammars:
     with grammars; [
       tree-sitter-bash
