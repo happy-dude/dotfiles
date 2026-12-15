@@ -54,6 +54,7 @@ in {
         ast-grep
         autoconf
         automake
+        b4
         babelfish
         babashka
         bear
@@ -155,12 +156,17 @@ in {
         rustfmt
         sbcl
         shellcheck
+        # smatch is a sparse fork that also ships bin/{cgcc,semind,sparse} and
+        # their man1 pages; keep standalone sparse winning those names.
+        (lib.lowPrio smatch)
         sparse
         stow
         strace
         stress-ng
         texliveFull
+        tio
         tokei
+        trace-cmd
         traceroute
         tree
         tree-sitter
@@ -194,6 +200,7 @@ in {
 
         # graphical packages
         (config.lib.nixGL.wrap mesa-demos)
+        (config.lib.nixGL.wrap mpv)
         (config.lib.nixGL.wrap wine)
 
         # resolve collisions for generic binaries (cc, c++, ld, etc.)
