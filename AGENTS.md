@@ -291,14 +291,12 @@ the document that covers it:
   finish all reachable work and report what is blocked, what was checked and
   tried, the exact missing prerequisite, and a concrete recommended next step
   with its tradeoffs.
-- Before requesting review, review the diff yourself. Keep the change focused,
-  supply the context that matches the change (symptom, root cause, and
-  regression risk for a bug fix; acceptance criteria, ownership, invariants, and
-  rejected alternatives for a feature or design change; affected consumers and
-  migration for a breaking change; dependency map and reading order for a larger
-  series), and state what was tested and what was not. Let formatters, linters,
-  and automated checks handle mechanical issues so reviewers can spend their
-  time on behavior, design, and maintainability.
+- Before requesting review, review the diff yourself (including sibling
+  doppelgangers and accidental complexity). Keep the change focused, orient
+  reviewers to the riskiest hunks, reversibility, prior review, and what was or
+  was not tested, and supply context matching the change (symptom/root cause for
+  fixes; invariants/tradeoffs for features; migration for breaking changes;
+  reading order for series). Let automated checks handle mechanical issues.
 - Review the code, not the author. Make comments specific and explain the
   consequence, with a useful alternative where possible. Separate blocking
   correctness, security, regression, and maintainability defects from
@@ -307,11 +305,11 @@ the document that covers it:
 - Keep the feedback loop manageable: address or explain each substantive
   finding, group duplicates, and move unrelated improvements out of the review.
   The author owns the revision and verification; reviewers own the evidence
-  behind their comments. Automated or model-generated approval is not a
-  substitute for that judgment. refs: Adrienne Braganza's
-  [Looks Good to Me](https://www.manning.com/books/looks-good-to-me) and its
-  public
-  [working-agreement template](https://github.com/adriennetacke/lgtm-extras/blob/main/Templates/starter-team-working-agreement.md).
+  behind their comments. Never paste raw LLM review output onto a review;
+  verify, prioritize, and write review comments and replies in your own voice.
+  refs: [Looks Good to Me](https://www.manning.com/books/looks-good-to-me)
+  ([template](https://github.com/adriennetacke/lgtm-extras/blob/main/Templates/starter-team-working-agreement.md))
+  and [Oxide RFD 801](https://rfd.shared.oxide.computer/rfd/0801).
 - Before requesting a change, decide whether it belongs in this patch or a
   follow-up, and mark whether it is blocking or non-blocking. State what should
   change, why, and what result would satisfy it. If an exchange is not resolving
