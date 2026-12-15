@@ -55,12 +55,13 @@ what each module deploys.
   children receive a normal host environment; Kwi removes them from each
   standalone PTY. The `nixgl-environment` check reads the pinned wrapper scripts
   and fails on an exported name the list lacks.
-- Kwi follows `master` through the source-only `kwi_src` input. The overlay
-  changes only the source of the nixpkgs package, which still links nixpkgs'
-  `libghostty-vt`. `nix flake update kwi_src` advances Kwi alone; ordinary
-  builds keep using the revision in `flake.lock`. `kwi/default.nix` patches that
-  source, so an update can stop the patch or the desktop-entry substitution from
-  applying. The build then fails, and both need rebasing on the new revision.
+- Kwi follows `master` through the source-only `kwi_src` input. Kwi at `60a229c`
+  requires `libghostty-vt` 1.1.0 or newer. Its overlay takes the library from
+  the locked `ghostty` input without changing Neovim or the nixpkgs default.
+  `nix flake update kwi_src` advances Kwi alone; updating `ghostty` also
+  advances Kwi’s VT library. `kwi/default.nix` patches the Kwi source, so an
+  update can stop the patch or the desktop-entry substitution from applying. The
+  build then fails, and both need rebasing on the new revision.
 - Source-only inputs also lock Prezto, Tide, z, Roswell, RustOwl, virtme-ng, and
   coc-zuban. Nixpkgs supplies bgutil-ytdlp-pot-provider, the Catppuccin Fcitx
   themes, and the autopair, puffer, and spark Fish plugin sources. The same
