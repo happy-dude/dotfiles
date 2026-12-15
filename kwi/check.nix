@@ -2,16 +2,17 @@
   homes,
   lib,
   pkgs,
+  profiles,
   self,
 }: let
   mkCheck = import ../lib/mkCheck.nix {inherit pkgs;};
   inherit (import ../lib/homes.nix {inherit lib;}) shared;
   # Filter from the raw capability records so attrNames stays lazy and every
   # check exercises the exact Kwi package its target profiles install.
-  genericLinuxHomes = lib.filterAttrs (_: h: !h.config.dotfiles.profile.isNixOS) homes;
-  plasmaHomes = lib.filterAttrs (_: h: h.config.dotfiles.profile.desktop == "plasma") homes;
-  hasGenericLinux = genericLinuxHomes != {};
-  hasPlasma = plasmaHomes != {};
+  genericLinuxHomes = lib.filterAttrs (name: _: !profiles.${name}.isNixOS) homes;
+  plasmaHomes = lib.filterAttrs (name: _: profiles.${name}.desktop == "plasma") homes;
+  hasGenericLinux = lib.any (p: !p.isNixOS) (lib.attrValues profiles);
+  hasPlasma = lib.any (p: p.desktop == "plasma") (lib.attrValues profiles);
   installedKwi = home: let
     installed = lib.filter (p: lib.getName p == "kwi") home.config.home.packages;
   in

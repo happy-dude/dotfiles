@@ -262,7 +262,7 @@
       inherit pkgs self treefmt-nix;
     };
     checksConfig = import ./checks {
-      inherit devShells homes lib nixosProbe pkgs self;
+      inherit devShells homes lib nixosProbe pkgs profiles self;
       treefmtChecks = treefmtConfig.checks;
     };
   in {

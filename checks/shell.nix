@@ -1,19 +1,38 @@
 {
   lib,
   pkgs,
-  self,
 }: let
   mkCheck = import ../lib/mkCheck.nix {inherit pkgs;};
 
+  scriptsSrc = lib.fileset.toSource {
+    root = ./..;
+    fileset = ../scripts;
+  };
+  suiteSrc = lib.fileset.toSource {
+    root = ./..;
+    fileset = lib.fileset.unions [
+      ../scripts
+      ../other/firefox/chrome/userChrome.css
+    ];
+  };
+  fishSrc = lib.fileset.toSource {
+    root = ./..;
+    fileset = ../fish;
+  };
+  zshSrc = lib.fileset.toSource {
+    root = ./..;
+    fileset = ../zsh/.config/zsh;
+  };
+
   # One derivation per suite names failures and lets Nix run them at once.
-  # Each depends on the whole source tree, so an edit can invalidate all suites.
-  # Discover suites rather than keeping a second list of their names.
+  # Read ../scripts directly so attrNames does not force string-interpolating
+  # the whole flake source tree; suiteSrc narrows each derivation's inputs.
   suites =
     map (entry: lib.removeSuffix ".sh" (lib.removePrefix "test_" entry))
     (lib.filter (
         entry: lib.hasPrefix "test_" entry && lib.hasSuffix ".sh" entry
       )
-      (builtins.attrNames (builtins.readDir "${self}/scripts")));
+      (builtins.attrNames (builtins.readDir ../scripts)));
 
   suiteName = name: "test-" + lib.replaceStrings ["_"] ["-"] name;
 
@@ -29,7 +48,7 @@
         pkgs.prettier
         pkgs.python3
       ];
-      script = ''bash ${self}/scripts/test_${name}.sh'';
+      script = ''bash ${suiteSrc}/scripts/test_${name}.sh'';
     };
 in
   {
@@ -40,7 +59,7 @@ in
         pkgs.shellcheck
       ];
       script = ''
-        for script in ${self}/scripts/*.sh ${self}/scripts/lib/*.sh; do
+        for script in ${scriptsSrc}/scripts/*.sh ${scriptsSrc}/scripts/lib/*.sh; do
           bash -n "$script"
           shellcheck -x -a "$script"
         done
@@ -55,9 +74,11 @@ in
         mkdir -p "$HOME" tree/sub
         touch tree/sub/nested-file
         for alias in lt lg; do
-          fish --no-config -c "source ${self}/fish/.config/fish/config.fish; $alias tree" >listing
+          fish --no-config -c "source ${fishSrc}/fish/.config/fish/config.fish; $alias tree" >listing 2>err
+          test ! -s err || { cat err >&2; exit 1; }
           grep -Fq nested-file listing
-          zsh -dfc "typeset -a POWERLEVEL9K_LEFT_PROMPT_ELEMENTS; source ${self}/zsh/.config/zsh/.zshrc; eval '$alias tree'" >listing
+          zsh -dfc "typeset -a POWERLEVEL9K_LEFT_PROMPT_ELEMENTS; source ${zshSrc}/zsh/.config/zsh/.zshrc; eval '$alias tree'" >listing 2>err
+          test ! -s err || { cat err >&2; exit 1; }
           grep -Fq nested-file listing
         done
       '';
@@ -74,7 +95,7 @@ in
           fish --no-execute "$script"
           checked=$((checked + 1))
         done < <(
-          find ${self}/fish -type f \
+          find ${fishSrc}/fish -type f \
             \( -name '*.fish' -o -name '*.fish.example' \) -print0
         )
         [ "$checked" -gt 0 ] || {
@@ -90,8 +111,8 @@ in
       tools = [pkgs.zsh];
       script = ''
         checked=0
-        for script in ${self}/zsh/.config/zsh/.*.zsh \
-          ${self}/zsh/.config/zsh/.z*; do
+        for script in ${zshSrc}/zsh/.config/zsh/.*.zsh \
+          ${zshSrc}/zsh/.config/zsh/.z*; do
           # An unmatched glob stays a literal pattern; a matched file must
           # parse. Nothing matching at all means the files moved.
           if [ -f "$script" ]; then

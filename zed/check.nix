@@ -2,6 +2,7 @@
   homes,
   lib,
   pkgs,
+  profiles,
 }: let
   mkCheck = import ../lib/mkCheck.nix {inherit pkgs;};
   inherit (import ../lib/homes.nix {inherit lib;}) shared;
@@ -18,7 +19,8 @@
   # The wrapper scripts as the modules reach them: config.lib.nixGL.wrap runs
   # nixGLIntel for the "mesa" wrapper, and zed/default.nix names
   # nixVulkanIntel itself.
-  genericLinuxHomes = lib.filterAttrs (_: h: !h.config.dotfiles.profile.isNixOS) homes;
+  genericLinuxHomes = lib.filterAttrs (name: _: !profiles.${name}.isNixOS) homes;
+  hasGenericLinux = lib.any (p: !p.isNixOS) (lib.attrValues profiles);
   nixglWrapper = name:
     shared genericLinuxHomes "the ${name} wrapper" (
       home:
@@ -34,7 +36,7 @@
       lib.elem "checkLinkTargets" entry.after && lib.elem "writeBoundary" entry.before
   ) (lib.attrValues homes);
 in
-  lib.optionalAttrs (genericLinuxHomes != {}) {
+  lib.optionalAttrs hasGenericLinux {
     # lib/nixgl-environment.nix must name every variable the pinned wrappers
     # export, or a nixGL update could add one that reaches host children. It may
     # name more, so this is a subset test.

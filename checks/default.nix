@@ -4,6 +4,7 @@
   lib,
   nixosProbe,
   pkgs,
+  profiles,
   self,
   treefmtChecks,
 }: let
@@ -27,30 +28,30 @@ in
       codex-agent-directory-migration = codex.checks.agentDirectoryMigration;
       dictionaries = import ../dictionaries/check.nix {inherit homes lib pkgs;};
       omp = import ../omp/check.nix {inherit homes lib pkgs;};
-      opencode = import ../opencode/check.nix {inherit homes lib pkgs self;};
+      opencode = import ../opencode/check.nix {inherit homes lib pkgs;};
     }
     (import ./profiles.nix {inherit homes lib nixosProbe pkgs;})
-    (import ./python.nix {inherit pkgs self;})
+    (import ./python.nix {inherit lib pkgs;})
     (import ./rainbow-palette.nix {inherit pkgs;})
     (import ./secrets.nix {inherit pkgs self;})
-    (import ./shell.nix {inherit lib pkgs self;})
-    (import ./workflow.nix {inherit pkgs self;})
-    (import ../aerc/check.nix {inherit homes lib pkgs self;})
+    (import ./shell.nix {inherit lib pkgs;})
+    (import ./workflow.nix {inherit lib pkgs;})
+    (import ../aerc/check.nix {inherit homes lib pkgs;})
     (import ../agents/check.nix {inherit pkgs;})
     (import ../devshells/check.nix {inherit devShells homes lib pkgs;})
-    (import ../emacs/check.nix {inherit homes lib pkgs self;})
+    (import ../emacs/check.nix {inherit homes lib pkgs;})
     (import ../ghostty/check.nix {
       homes = homes // {nixos-probe = nixosProbe;};
       inherit lib pkgs;
     })
     (import ../git/check.nix {inherit pkgs;})
-    (import ../kwi/check.nix {inherit homes lib pkgs self;})
+    (import ../kwi/check.nix {inherit homes lib pkgs profiles self;})
     (import ../mail/check.nix {inherit homes lib pkgs;})
     (import ../plasma/check.nix {inherit homes lib pkgs self;})
     (import ../rclone/check.nix {inherit pkgs;})
     (import ../rime/check.nix {inherit lib pkgs;})
     (import ../virtme-ng/check.nix {inherit homes lib pkgs;})
-    (import ../vim/check.nix {inherit homes lib pkgs self;})
+    (import ../vim/check.nix {inherit homes lib pkgs;})
     (import ../yt-dlp/check.nix {inherit homes lib pkgs;})
-    (import ../zed/check.nix {inherit homes lib pkgs;})
+    (import ../zed/check.nix {inherit homes lib pkgs profiles;})
   ]
