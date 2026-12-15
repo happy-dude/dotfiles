@@ -65,6 +65,7 @@ in {
 
       alias = {
         c = "!git --no-pager show --no-patch --format='commit %h (\"%s\")%n'";
+        fixes = "!git --no-pager log -1 --abbrev=12 --pretty='tformat:Fixes: %h (\"%s\")'";
         hist = "log --date=relative --abbrev=12 -n 160 --pretty='format:%C(dim blue)%h%C(auto)%d %s %>|(68,trunc)%C(8)- %C(dim magenta)%an%C(8), %ad' --graph --all";
         out = "log @{u}..";
         type = "cat-file -t";
