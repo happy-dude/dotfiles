@@ -160,7 +160,10 @@
         inputs.neovim-nightly-overlay.overlays.default
         inputs.rust-overlay.overlays.default
         ghostty.overlays.default
-        (import ./kwi/overlay.nix inputs.kwi_src)
+        (import ./kwi/overlay.nix {
+          src = inputs.kwi_src;
+          inherit (ghostty.packages.${system}) libghostty-vt;
+        })
       ];
     };
     # Explicit per-machine capability facts. Modules read these through
