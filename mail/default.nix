@@ -9,9 +9,10 @@
   # depend on where a host keeps its own.
   hostCertificate = "CertificateFile /etc/ssl/certs/ca-certificates.crt";
   lines = lib.splitString "\n" (builtins.readFile ./.mbsyncrc);
-  certificates = builtins.filter (line:
-    builtins.match "[[:space:]]*certificatefile([[:space:]].*)?" (lib.toLower line) != null)
-  lines;
+  certificates =
+    builtins.filter (line:
+      builtins.match "[[:space:]]*certificatefile([[:space:]].*)?" (lib.toLower line) != null)
+    lines;
   # Non-absolute database paths are relative to HOME in notmuch-config(1).
   mailRoot = ".mail";
   bootstrap = pkgs.writeShellApplication {
@@ -56,10 +57,10 @@ in {
       lib.throwIfNot (certificates == [hostCertificate])
       "mail/.mbsyncrc must have exactly one active '${hostCertificate}' directive; update the CA substitution in mail/default.nix"
       (lib.concatMapStringsSep "\n" (line:
-        if line == hostCertificate
-        then "CertificateFile ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
-        else line)
-      lines);
+          if line == hostCertificate
+          then "CertificateFile ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
+          else line)
+        lines);
   };
 
   programs.notmuch = {

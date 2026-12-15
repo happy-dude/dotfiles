@@ -180,9 +180,10 @@
     }
   );
 
-  rimeRelativeArguments = lib.concatMapStringsSep " " (entry:
-    lib.escapeShellArg entry.relative)
-  rimeDataEntries;
+  rimeRelativeArguments =
+    lib.concatMapStringsSep " " (entry:
+      lib.escapeShellArg entry.relative)
+    rimeDataEntries;
 
   # Fcitx rewrites notifications.conf when a notification is hidden, so
   # activation merges this declaration into the file instead of replacing it:
