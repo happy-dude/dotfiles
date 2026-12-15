@@ -65,6 +65,7 @@ in {
     tools = [pkgs.python3];
     script = lib.concatMapStringsSep "\n" (name: let
       config = homes.${name}.config;
+      inherit (config.dotfiles.profile) isNixOS;
       launcher = "${config.programs.ghostty.package}/bin/ghostty";
       # The settings type holds every value as a list; this one is the path
       # of the shell wrapper alone.
@@ -75,15 +76,21 @@ in {
         config.targets.genericLinux.nixGL.packages.${pkgs.stdenv.hostPlatform.system}.nixGLIntel;
     in ''
       echo 'Checking the Ghostty shell environment for ${name}'
-      # The launcher reaches nixGLIntel itself or through one more wrapper.
-      if ! grep -qF ${nixGLIntel} ${launcher}; then
-        wrapper=$(grep -oE '/nix/store/[^" ]*nixGL[^" ]*' ${launcher} | head -n 1)
-        grep -qF ${nixGLIntel} "$wrapper"
-      fi
+      ${lib.optionalString (!isNixOS) ''
+        # The launcher reaches nixGLIntel itself or through one more wrapper.
+        if ! grep -qF ${nixGLIntel} ${launcher}; then
+          wrapper=$(grep -oE '/nix/store/[^" ]*nixGL[^" ]*' ${launcher} | head -n 1)
+          grep -qF ${nixGLIntel} "$wrapper"
+        fi
+      ''}
 
       export HOME="$TMPDIR/home-${name}"
       mkdir -p "$HOME"
-      python3 - ${shell} ${nixglEnvironmentFile} <<'PYTHON'
+      python3 - ${shell} ${nixglEnvironmentFile} ${
+        if isNixOS
+        then "0"
+        else "1"
+      } <<'PYTHON'
       import json
       import os
       import subprocess
@@ -92,6 +99,7 @@ in {
 
       shell = sys.argv[1]
       graphics = json.loads(Path(sys.argv[2]).read_text())["gl"]
+      expects_strip = sys.argv[3] == "1"
       assert graphics
       inherited = os.environ | dict.fromkeys(graphics, "/unusable-graphics-path")
       inherited["GHOSTTY_TEST_PRESERVED"] = "ordinary host environment"
@@ -104,7 +112,10 @@ in {
           env=inherited, check=True, text=True, capture_output=True,
       )
       observed = json.loads(result.stdout)
-      assert not set(graphics).intersection(observed["env"]), observed
+      if expects_strip:
+          assert not set(graphics).intersection(observed["env"]), observed
+      else:
+          assert all(observed["env"].get(k) == "/unusable-graphics-path" for k in graphics), observed
       assert observed["env"]["GHOSTTY_TEST_PRESERVED"] == inherited["GHOSTTY_TEST_PRESERVED"]
       assert observed["args"] == ["sp ace", "second"], observed
       # The terminal's shell is a login shell, and its status is the wrapper's.

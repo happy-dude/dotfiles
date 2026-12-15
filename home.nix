@@ -7,10 +7,16 @@
 }: let
   lessFlags = import ./lib/less-flags.nix;
   languageServers = import ./lib/language-servers.nix {inherit lib pkgs;};
+  inherit (config.dotfiles.profile) isNixOS;
 in {
-  targets.genericLinux.nixGL.packages = inputs.nixgl.packages;
-  targets.genericLinux.nixGL.defaultWrapper = "mesa";
-  targets.genericLinux.nixGL.installScripts = ["mesa"];
+  # Home Manager's config.lib.nixGL.wrap returns the package unchanged when
+  # targets.genericLinux.nixGL.packages is null, so this mkIf gates every
+  # plain config.lib.nixGL.wrap call across modules.
+  targets.genericLinux.nixGL = lib.mkIf (!isNixOS) {
+    packages = inputs.nixgl.packages;
+    defaultWrapper = "mesa";
+    installScripts = ["mesa"];
+  };
 
   home = {
     # Only the Nix profile bin directories belong here, and only when the host

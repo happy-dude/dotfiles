@@ -1,6 +1,7 @@
 {
   homes,
   lib,
+  nixosProbe,
   pkgs,
   self,
   treefmtChecks,
@@ -27,7 +28,7 @@ in
       omp = import ../omp/check.nix {inherit homes lib pkgs;};
       opencode = import ../opencode/check.nix {inherit homes lib pkgs self;};
     }
-    (import ./profiles.nix {inherit homes lib pkgs;})
+    (import ./profiles.nix {inherit homes lib nixosProbe pkgs;})
     (import ./python.nix {inherit pkgs self;})
     (import ./rainbow-palette.nix {inherit pkgs;})
     (import ./secrets.nix {inherit pkgs self;})
@@ -36,7 +37,10 @@ in
     (import ../aerc/check.nix {inherit homes lib pkgs self;})
     (import ../agents/check.nix {inherit pkgs;})
     (import ../emacs/check.nix {inherit homes lib pkgs self;})
-    (import ../ghostty/check.nix {inherit homes lib pkgs;})
+    (import ../ghostty/check.nix {
+      homes = homes // {nixos-probe = nixosProbe;};
+      inherit lib pkgs;
+    })
     (import ../git/check.nix {inherit pkgs;})
     (import ../kwi/check.nix {inherit homes lib pkgs self;})
     (import ../mail/check.nix {inherit homes lib pkgs;})

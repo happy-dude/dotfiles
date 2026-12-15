@@ -6,17 +6,26 @@
 }: let
   mkCheck = import ../lib/mkCheck.nix {inherit pkgs;};
   inherit (import ../lib/homes.nix {inherit lib;}) shared;
-  kwi = shared homes "the installed Kwi package" (home: let
+  # Filter from the raw capability records so attrNames stays lazy and every
+  # check exercises the exact Kwi package its target profiles install.
+  genericLinuxHomes = lib.filterAttrs (_: h: !h.config.dotfiles.profile.isNixOS) homes;
+  plasmaHomes = lib.filterAttrs (_: h: h.config.dotfiles.profile.desktop == "plasma") homes;
+  hasGenericLinux = genericLinuxHomes != {};
+  hasPlasma = plasmaHomes != {};
+  installedKwi = home: let
     installed = lib.filter (p: lib.getName p == "kwi") home.config.home.packages;
   in
     if lib.length installed == 1
     then toString (lib.head installed)
-    else throw "expected one Kwi package in ${home.config.home.username}'s home.packages");
+    else throw "expected one Kwi package in ${home.config.home.username}'s home.packages";
+  kwiFor = set: shared set "the installed Kwi package" installedKwi;
+  launchKwi = kwiFor genericLinuxHomes;
+  plasmaKwi = kwiFor plasmaHomes;
+  completionKwis = lib.unique (map installedKwi (lib.attrValues homes));
   fishCompletion = shared homes "Kwi’s Fish completion" (home: home.config.xdg.configFile."fish/completions/kwi.fish".source);
   mesa =
-    shared homes "the Mesa wrapper" (home:
+    shared genericLinuxHomes "the Mesa wrapper" (home:
       lib.getExe home.config.targets.genericLinux.nixGL.packages.${pkgs.stdenv.hostPlatform.system}.nixGLIntel);
-  plasmaHomes = lib.filterAttrs (_: h: h.config.dotfiles.profile.desktop == "plasma") homes;
   preferences = import ./check-preferences.nix {
     inherit lib pkgs self;
     homes = plasmaHomes;
@@ -37,7 +46,7 @@ in
       name = "kwi-fish-completions";
       tools = [pkgs.fish];
       script = ''
-        export HOME="$PWD/home" XDG_CONFIG_HOME="$PWD/config" PATH="${kwi}/bin:$PATH"
+        export HOME="$PWD/home" XDG_CONFIG_HOME="$PWD/config"
         mkdir -p "$HOME" "$XDG_CONFIG_HOME/fish/completions" 'sample dir'
         ln -s ${fishCompletion} "$XDG_CONFIG_HOME/fish/completions/kwi.fish"
         touch sample-file
@@ -49,22 +58,27 @@ in
             return 1
           fi
         }
-        expect 'kwi --sp' --split
-        expect 'kwi --split ' "$(printf '%s\n' above below left right)"
-        expect 'kwi --split=be' --split=below
-        expect 'kwi --workdir sam' 'sample dir/'
-        expect 'kwi --workdir=sam' '--workdir=sample dir/'
-        export KWI_SESSION_ID=25b499d3-ce4c-4f22-8ef2-8c205762c567
-        expect 'kwi --split right --target ' "$KWI_SESSION_ID"
-        expect 'kwi --workdir "sample dir" -e fish --no-conf' --no-config
-        expect 'kwi fish --workdir' ""
+        for kwi_pkg in ${lib.escapeShellArgs completionKwis}; do
+          PATH="$kwi_pkg/bin:$PATH"
+          expect 'kwi --sp' --split
+          expect 'kwi --split ' "$(printf '%s\n' above below left right)"
+          expect 'kwi --split=be' --split=below
+          expect 'kwi --workdir sam' 'sample dir/'
+          expect 'kwi --workdir=sam' '--workdir=sample dir/'
+          export KWI_SESSION_ID=25b499d3-ce4c-4f22-8ef2-8c205762c567
+          expect 'kwi --split right --target ' "$KWI_SESSION_ID"
+          expect 'kwi --workdir "sample dir" -e fish --no-conf' --no-config
+          expect 'kwi fish --workdir' ""
+        done
       '';
     };
+  }
+  // lib.optionalAttrs hasGenericLinux {
     kwi-launch = mkCheck {
       name = "kwi-launch";
       script = ''
         ${lib.getExe' pkgs.desktop-file-utils "desktop-file-validate"} \
-          ${kwi}/share/applications/org.kde.kwi.desktop
+          ${launchKwi}/share/applications/org.kde.kwi.desktop
 
         umask 077
         mkdir -p home runtime config data cache state empty 'working directory'
@@ -81,11 +95,14 @@ in
             --dbus-daemon=${lib.getExe' pkgs.dbus "dbus-daemon"} \
             --config-file=${pkgs.dbus}/share/dbus-1/session.conf -- \
             ${pkgs.python3.interpreter} ${./check_launch.py} \
-              ${kwi} ${upstreamDesktop} "$drivers" ${lib.escapeShellArgs graphics}
+              ${launchKwi} ${upstreamDesktop} "$drivers" ${lib.escapeShellArgs graphics}
       '';
     };
   }
-  // lib.optionalAttrs (plasmaHomes != {}) {
+  // lib.optionalAttrs hasPlasma {
     kwi-preferences = preferences;
-    kwi-shortcuts = import ./check-shortcuts.nix {inherit lib pkgs kwi preferences;};
+    kwi-shortcuts = import ./check-shortcuts.nix {
+      inherit lib pkgs preferences;
+      kwi = plasmaKwi;
+    };
   }

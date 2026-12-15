@@ -180,6 +180,7 @@
         hasSolaar = true;
         hostFcitx = true;
         managePlasmaPanels = false;
+        isNixOS = false;
       };
       stachan = {
         username = "stachan";
@@ -190,6 +191,7 @@
         hasSolaar = false;
         hostFcitx = false;
         managePlasmaPanels = false;
+        isNixOS = false;
       };
     };
     # Build a Home Manager config from a machine's capability record.
@@ -248,11 +250,14 @@
           ++ lib.optional (profile.desktop == "plasma") ./kwi/preferences.nix;
       };
     homes = lib.mapAttrs (_: mkHome) profiles;
+    # Evaluation-only fixture so the isNixOS = true branch stays verified
+    # before any live profile switches to NixOS.
+    nixosProbe = mkHome (profiles.schan // {isNixOS = true;});
     treefmtConfig = import ./treefmt.nix {
       inherit pkgs self treefmt-nix;
     };
     checksConfig = import ./checks {
-      inherit homes lib pkgs self;
+      inherit homes lib nixosProbe pkgs self;
       treefmtChecks = treefmtConfig.checks;
     };
   in {
