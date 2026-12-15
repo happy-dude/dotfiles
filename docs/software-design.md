@@ -385,6 +385,15 @@ meaning, register, and natural voice rather than adding a generic polish.
   ambiguous references, unsupported emphasis, repeated explanations, and changes
   in meaning or voice. Respect the reader's knowledge without omitting necessary
   context or adding unsolicited opinion.
+- Keep living documents, plans, and comments focused on the final state and
+  durable constraints rather than discarded attempts, removed-item changelogs,
+  war stories, or meta-narration about how the document is organized; keep
+  session iteration history in conversation replies. Avoid punchy slogans,
+  dramatic antithesis, and motivational filler in favor of plain descriptive
+  headings.
+- Before committing to a schedule, budget, or scope, verify primary-source sizes
+  and rates (such as page counts, durations, or quotas) against the available
+  time or resource cap instead of estimating by item count.
 
 These are contextual choices, not bans on passive voice, sentence-ending
 prepositions, split infinitives, dialect, or deliberate literary effects. Follow
