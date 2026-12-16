@@ -68,6 +68,39 @@ in {
     '';
   };
 
+  # review-sheet uses an out-of-store liveLink (so edits apply without a switch),
+  # which points outside the Nix build sandbox and cannot be inspected through
+  # expectedSkills in agent-skills above; verify link parity here and validate
+  # frontmatter + unit tests from the store copy of ./skills/review-sheet.
+  review-sheet = assert lib.all (
+    name: let
+      files = homes.${name}.config.home.file;
+    in
+      assert lib.assertMsg (files ? ".claude/skills/review-sheet" && files ? ".codex/skills/review-sheet")
+      "${name}: missing .claude/skills/review-sheet or .codex/skills/review-sheet link";
+      assert lib.assertMsg (toString files.".claude/skills/review-sheet".source == toString files.".codex/skills/review-sheet".source)
+      "${name}: .claude/skills/review-sheet and .codex/skills/review-sheet sources differ"; true
+  ) (builtins.attrNames homes);
+    mkCheck {
+      name = "review-sheet-check";
+      tools = [pkgs.python3];
+      script = ''
+        python3 - ${./skills/review-sheet}/SKILL.md <<'PYTHON'
+        import re
+        import sys
+        from pathlib import Path
+
+        text = Path(sys.argv[1]).read_text(encoding="utf-8")
+        m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+        assert m, "review-sheet/SKILL.md missing YAML frontmatter"
+        name = re.search(r'^name:\s*"?([A-Za-z0-9_-]+)"?\s*$', m.group(1), re.M)
+        assert name and name.group(1) == "review-sheet", (
+            f"unexpected review-sheet skill name: {name.group(1) if name else None!r}"
+        )
+        PYTHON
+        python3 -m unittest discover -s ${./skills/review-sheet}/scripts -p 'test_*.py' -v
+      '';
+    };
   kagi-prompt-budget = mkCheck {
     name = "kagi-prompt-budget-check";
     tools = [pkgs.python3];
