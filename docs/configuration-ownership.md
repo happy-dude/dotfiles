@@ -364,11 +364,14 @@ documentation, not generated files. `docs/software-design.md` is the detailed
 design, testing, and comment reference, while `AGENTS.md`,
 `agents/prompts/kernel.md`, and `agents/prompts/kagi-kernel.md` carry condensed
 operational projections of it. No check compares the three, so a convention
-changed in one is changed in the others by hand; the `kagi-prompt-budget` check
-measures only the size of the Kagi prompts. The canonical Markdown is the only
-source to update: Nix generates Codex agents and profile templates during
-evaluation, so there is no manual regeneration step or generated-file drift to
-commit.
+changed in one is changed in the others by hand; `kagi-prompt-budget` measures
+the 20,000-character Kagi limit and `agents-md-budget` enforces the 32,768-byte
+`AGENTS.md` ceiling. Because `kagi-kernel.md` is a shell-free chat prompt near
+its 20,000-character cap, it deliberately omits shell-dependent or budget-heavy
+additions (such as the AI review-tier and cleanup-stop clauses) unless they
+displace lower-priority text. The canonical Markdown is the only source to
+update: Nix generates Codex agents and profile templates during evaluation, so
+there is no manual regeneration step or generated-file drift to commit.
 
 `agents/prompts/nix-maintainer.md` is the Nix packaging and review agent for any
 repository, not this one in particular. It carries only Nix-specific guidance

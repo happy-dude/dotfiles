@@ -292,11 +292,17 @@ the document that covers it:
   tried, the exact missing prerequisite, and a concrete recommended next step
   with its tradeoffs.
 - Before requesting review, review the diff yourself (including sibling
-  doppelgangers and accidental complexity). Keep the change focused, orient
-  reviewers to the riskiest hunks, reversibility, prior review, and what was or
-  was not tested, and supply context matching the change (symptom/root cause for
-  fixes; invariants/tradeoffs for features; migration for breaking changes;
-  reading order for series). Let automated checks handle mechanical issues.
+  doppelgangers, accidental complexity, and user-facing ergonomics). Scale
+  review depth to risk and verifiability: oracle-verified glue needs contract
+  and invariant checks, while foundational or low-level hunks must be flagged
+  for line-by-line human review — a model pass does not replace it. After one
+  bounded simplification pass, stop iterative AI cleanup unless a named defect,
+  unmet constraint, or measured shortfall remains. Keep the change focused,
+  orient reviewers to the riskiest hunks, reversibility, prior review, and what
+  was or was not tested, and supply context matching the change (symptom/root
+  cause for fixes; invariants/tradeoffs for features; migration for breaking
+  changes; reading order for series). Let automated checks handle mechanical
+  issues.
 - Review the code, not the author. Make comments specific and explain the
   consequence, with a useful alternative where possible. Separate blocking
   correctness, security, regression, and maintainability defects from
@@ -324,9 +330,11 @@ the document that covers it:
   validation, push, or activation rules; any exceptional procedure needs
   explicit scope, approval, recovery steps, and follow-up verification.
 - Prepare patches against the recipient's expected base and keep each logical
-  change together. Order dependencies so intermediate commits still build and
-  work. Separate fixes, refactors, and unrelated cleanup; explain dependencies
-  instead of making the reviewer reconstruct them.
+  change together; when planning multi-step agent work, slice it into
+  individually human-reviewable commits before dispatching. Order dependencies
+  so intermediate commits still build and work. Separate fixes, refactors, and
+  unrelated cleanup; explain dependencies instead of making the reviewer
+  reconstruct them.
 - Commit messages describe the problem, user-visible impact, and final change.
   Make the explanation understandable without opening a link or reading an
   earlier revision, and use `Fixes:` (at least 12-character hash and quoted
