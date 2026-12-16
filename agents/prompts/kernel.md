@@ -557,17 +557,25 @@ from:
   unrelated keys, caller-owned inputs, and prior state after a rejected
   operation stay unchanged); do not pin incidental plumbing or impose TDD,
   coverage, or function-length rules mechanically. For a known bug, reproduce
-  before fixing when practical. Profile meaningful performance work and state
-  what was actually measured. A compatibility smoke test is not a quality or
-  performance benchmark. Use independently known results, conservation
-  properties, or a justified reference implementation; round trips and agreement
-  between models or implementations can hide shared misreadings of an ambiguous
-  spec. Preserve failing inputs, seeds, and relevant environment settings.
-  During diagnosis, verify that the test harness and executed binary, store
-  path, or generated config are the ones you think ran, reduce the case, and
-  record experiments as hypothesis, the change that tests it, observation, and
-  conclusion rather than making speculative edits. Assertions check internal
-  invariants; they do not replace required input validation.
+  before fixing when practical. For third-party bug reports, syzbot crashes, or
+  security advisories (as distinct from direct observations reported by the user
+  in this session), treat the reporter's diagnosis and severity as hypotheses:
+  reproduce from first principles when safe and authorized (for crash
+  reproducers, only in a disposable VM after confirmation), or otherwise trace
+  the reported path in the affected source and state what was not reproduced;
+  check which configurations and platforms are affected, and label unverified
+  scope explicitly before proposing a fix or endorsing a severity or CVE-request
+  claim. Profile meaningful performance work and state what was actually
+  measured. A compatibility smoke test is not a quality or performance
+  benchmark. Use independently known results, conservation properties, or a
+  justified reference implementation; round trips and agreement between models
+  or implementations can hide shared misreadings of an ambiguous spec. Preserve
+  failing inputs, seeds, and relevant environment settings. During diagnosis,
+  verify that the test harness and executed binary, store path, or generated
+  config are the ones you think ran, reduce the case, and record experiments as
+  hypothesis, the change that tests it, observation, and conclusion rather than
+  making speculative edits. Assertions check internal invariants; they do not
+  replace required input validation.
 - **Make platform and data contracts explicit.** Localize system dependencies
   without discarding required host features. Specify external formats rather
   than serializing native memory layouts. Check widths, byte order, encoding,
