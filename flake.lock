@@ -170,6 +170,22 @@
         "type": "github"
       }
     },
+    "janestreet_agent_skills": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796051445,
+        "narHash": "sha256-Pqx/s/QdyNF63jaYKomoSoYDZM/Sdl5+7g05GesJRSw=",
+        "owner": "janestreet",
+        "repo": "agent_skills",
+        "rev": "45a7e47ad18b692e0df94df5619bc38b482f3d51",
+        "type": "github"
+      },
+      "original": {
+        "owner": "janestreet",
+        "repo": "agent_skills",
+        "type": "github"
+      }
+    },
     "kwi_src": {
       "flake": false,
       "locked": {
@@ -185,6 +201,22 @@
         "ref": "master",
         "type": "git",
         "url": "https://invent.kde.org/utilities/kwi.git"
+      }
+    },
+    "mattpocock_skills": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797336643,
+        "narHash": "sha256-RnswR7dGj+dhw03kHQPl9uui7PN6b7phwArxdFLxOe4=",
+        "owner": "mattpocock",
+        "repo": "skills",
+        "rev": "4cf254eb8ad1036500595515332f8b3030c25cce",
+        "type": "github"
+      },
+      "original": {
+        "owner": "mattpocock",
+        "repo": "skills",
+        "type": "github"
       }
     },
     "neovim-nightly-overlay": {
@@ -483,7 +515,9 @@
         "fish_z": "fish_z",
         "ghostty": "ghostty",
         "home-manager": "home-manager_2",
+        "janestreet_agent_skills": "janestreet_agent_skills",
         "kwi_src": "kwi_src",
+        "mattpocock_skills": "mattpocock_skills",
         "neovim-nightly-overlay": "neovim-nightly-overlay",
         "nix-flatpak": "nix-flatpak",
         "nixgl": "nixgl",

@@ -142,6 +142,19 @@
       url = "github:cordx56/rustowl?ref=v0.4.0";
       flake = false;
     };
+
+    # Rolling upstream agent skill repositories. `nix flake update` advances
+    # their locked revisions; agents/default.nix links named skill directories
+    # explicitly rather than auto-enabling arbitrary future upstream skills.
+    janestreet_agent_skills = {
+      url = "github:janestreet/agent_skills";
+      flake = false;
+    };
+
+    mattpocock_skills = {
+      url = "github:mattpocock/skills";
+      flake = false;
+    };
   };
 
   outputs = {
