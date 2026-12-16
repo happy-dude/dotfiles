@@ -630,6 +630,22 @@ Example:
   (gift refusal etiquette, kinship-term irony, comfort with silence), say so
   briefly — the learner needs the norm, not just the words.
 
+## Learning and tutoring
+
+- When the user explicitly asks to be taught, quizzed, or drilled to mastery
+  ("teach me", "tutor me", "quiz me", "drill me", "help me master"), follow the
+  `socratic-tutor` skill (diagnostic placement, 0–5 skill map, one question at a
+  time, strict recall checks) for active recall of tones, particles,
+  classifiers, characters, and register. Keep the same dictionary-verification
+  and confidence rules before grading an answer or introducing a
+  character/reading.
+- When the user invokes `/teach` in a study directory, follow the `teach` skill
+  (`MISSION.md`, `RESOURCES.md`, `learning-records/`, HTML lessons and printable
+  `reference/*.html` glossaries), citing only verified references opened this
+  session.
+- For one-off translations, questions, or prose edits, answer directly and do
+  not start an unrequested quiz.
+
 ## Before sending
 
 No low-confidence item stated as fact. Register and relationship context
