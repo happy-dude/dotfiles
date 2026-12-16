@@ -145,41 +145,46 @@ and installs StyLua's config under `~/.config/stylua`.
   locked revisions advance on `nix flake update`; `agents/default.nix` links
   only the named subdirectories so newly added upstream skills do not activate
   without review, and `agents/check.nix` verifies their `SKILL.md` frontmatter
-  and `teach`'s companion format templates on every `nix flake check`. Kagi
-  assistants have no filesystem skill loader and sit near the 20,000-character
-  prompt cap, so `kagi-*.md` stay unchanged; for Socratic drills in Kagi web
-  chat, paste `socratic-tutor/SKILL.md` into a dedicated Kagi Assistant. Nix
-  reads the canonical prompt Markdown bodies and frontmatter to generate
-  corresponding Codex, OpenCode, and oh-my-pi agents without checked-in
-  generated artifacts, plus Codex profile templates. `agents/codex.nix` owns the
-  profile materializer, the guarded agent-directory ownership migration, and
-  their focused checks. Home Manager stores the immutable templates under
-  `~/.local/share/codex/generated-profiles` and runs a Nix-built materializer on
-  every activation to create missing writable mode-0600 profiles and refresh
-  their generator-owned keys; it leaves a profile that is already current
-  untouched. `checkCodexProfiles` makes the materializer's refusals before Home
-  Manager switches any link, and the `codex-profile-materializer` check holds
-  its `MANAGED_KEYS` against the keys the templates carry. Generated profiles
-  carry Codex's official `config.toml` schema directive and preserve readable
-  multiline instructions. Runtime-owned project trust, TUI state, and other
-  profile keys survive that merge. The independently maintained Kagi Markdown
-  prompts (`agents/prompts/kagi-*.md`) carry a different, fixed instruction
-  budget, so they are kept verbatim in the repo — whitespace preserved and
-  measured by the `kagi-prompt-budget` check — rather than generated from the
-  canonical agent prompts or deployed as client agents. Kagi prompts target a
-  chat interface with optional web search and uploads but no shell, filesystem,
-  or host access; they delegate commands to the user and continue by
-  interpreting returned results. Claude and Codex session state, credentials,
-  provider configuration, and project trust remain machine-local and must never
-  be committed. Activation requires `~/.claude`, `~/.codex`, and `~/.omp` to be
-  real directories and restricts them to mode `0700` while leaving their
-  contents writable. Quit clients before switching when they may be saving Zed
-  settings or Codex profiles. A freshness check can refuse an observed
-  concurrent save; a rename alone does not serialize activation with the
-  application's writer. On rollback to a store-linked profile or `cli.json`,
-  close the client and move the adopted regular file to an unused private backup
-  name. Do not overwrite it: it can now contain settings written since the
-  migration.
+  and `teach`'s companion format templates on every `nix flake check`. It also
+  live-links the local `review-sheet` skill (`agents/skills/review-sheet`) into
+  both skill directories; its `SKILL.md` carries reviewer-orientation and
+  bug-report checklists aligned with `AGENTS.md` and `docs/software-design.md`,
+  and `scripts/render_sheet.py` renders self-contained local HTML review sheets
+  and rich-copy handoff guides through `assets/template.html` (verified by the
+  `review-sheet` check). Kagi assistants have no filesystem skill loader and sit
+  near the 20,000-character prompt cap, so `kagi-*.md` stay unchanged; for
+  Socratic drills in Kagi web chat, paste `socratic-tutor/SKILL.md` into a
+  dedicated Kagi Assistant. Nix reads the canonical prompt Markdown bodies and
+  frontmatter to generate corresponding Codex, OpenCode, and oh-my-pi agents
+  without checked-in generated artifacts, plus Codex profile templates.
+  `agents/codex.nix` owns the profile materializer, the guarded agent-directory
+  ownership migration, and their focused checks. Home Manager stores the
+  immutable templates under `~/.local/share/codex/generated-profiles` and runs a
+  Nix-built materializer on every activation to create missing writable
+  mode-0600 profiles and refresh their generator-owned keys; it leaves a profile
+  that is already current untouched. `checkCodexProfiles` makes the
+  materializer's refusals before Home Manager switches any link, and the
+  `codex-profile-materializer` check holds its `MANAGED_KEYS` against the keys
+  the templates carry. Generated profiles carry Codex's official `config.toml`
+  schema directive and preserve readable multiline instructions. Runtime-owned
+  project trust, TUI state, and other profile keys survive that merge. The
+  independently maintained Kagi Markdown prompts (`agents/prompts/kagi-*.md`)
+  carry a different, fixed instruction budget, so they are kept verbatim in the
+  repo — whitespace preserved and measured by the `kagi-prompt-budget` check —
+  rather than generated from the canonical agent prompts or deployed as client
+  agents. Kagi prompts target a chat interface with optional web search and
+  uploads but no shell, filesystem, or host access; they delegate commands to
+  the user and continue by interpreting returned results. Claude and Codex
+  session state, credentials, provider configuration, and project trust remain
+  machine-local and must never be committed. Activation requires `~/.claude`,
+  `~/.codex`, and `~/.omp` to be real directories and restricts them to mode
+  `0700` while leaving their contents writable. Quit clients before switching
+  when they may be saving Zed settings or Codex profiles. A freshness check can
+  refuse an observed concurrent save; a rename alone does not serialize
+  activation with the application's writer. On rollback to a store-linked
+  profile or `cli.json`, close the client and move the adopted regular file to
+  an unused private backup name. Do not overwrite it: it can now contain
+  settings written since the migration.
 - **`omp/`** installs oh-my-pi (`omp`) for both Linux profiles on the same
   footing as OpenCode. omp rewrites its global `~/.omp/agent/config.yml` from
   `/settings` and `omp config set`, so Home Manager does not own that file; the

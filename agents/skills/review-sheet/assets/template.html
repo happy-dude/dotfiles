@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en" __HTML_THEME_ATTR__>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>__TITLE__</title>
+    <style>
+      :root {
+        --bg: #f6f8fa;
+        --surface: #ffffff;
+        --surface-2: #f0f3f7;
+        --fg: #1b2430;
+        --muted: #586575;
+        --border: #d8dee6;
+        --accent: __ACCENT__;
+        --accent-ink: __ACCENT_INK_LIGHT__;
+        --code-bg: #f6f8fb;
+        --add-bg: #e6ffec;
+        --add-fg: #116329;
+        --del-bg: #ffebe9;
+        --del-fg: #82071e;
+        --hunk-bg: #ddf4ff;
+        --hunk-fg: #0550ae;
+        --high-bg: #ffe4e6;
+        --high-fg: #9f1239;
+        --med-bg: #fef3c7;
+        --med-fg: #92400e;
+        --low-bg: #e0f2fe;
+        --low-fg: #075985;
+        --shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+      }
+      [data-theme="dark"] {
+        --bg: #0d1117;
+        --surface: #161b22;
+        --surface-2: #1e2530;
+        --fg: #e6edf3;
+        --muted: #8b949e;
+        --border: #30363d;
+        --accent: __ACCENT__;
+        --accent-ink: __ACCENT_INK_DARK__;
+        --code-bg: #0d1117;
+        --add-bg: rgba(46, 160, 67, 0.18);
+        --add-fg: #7ee787;
+        --del-bg: rgba(248, 81, 73, 0.18);
+        --del-fg: #ffa198;
+        --hunk-bg: rgba(56, 139, 253, 0.16);
+        --hunk-fg: #79c0ff;
+        --high-bg: rgba(244, 63, 94, 0.2);
+        --high-fg: #fda4af;
+        --med-bg: rgba(245, 158, 11, 0.2);
+        --med-fg: #fcd34d;
+        --low-bg: rgba(14, 165, 233, 0.2);
+        --low-fg: #7dd3fc;
+        --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter,
+          sans-serif;
+        background: var(--bg);
+        color: var(--fg);
+        line-height: 1.5;
+      }
+      a {
+        color: var(--hunk-fg);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        padding: 12px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .brand-dot {
+        width: 11px;
+        height: 11px;
+        border-radius: 3px;
+        background: var(--accent);
+        flex-shrink: 0;
+      }
+      .brand h1 {
+        margin: 0;
+        font-size: 16.5px;
+        font-weight: 700;
+      }
+      .brand .sub {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .nav-tabs {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .tab-btn,
+      .theme-btn {
+        border: 1px solid var(--border);
+        background: var(--surface-2);
+        color: var(--fg);
+        padding: 5px 11px;
+        border-radius: 7px;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .tab-btn.active {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+      }
+      .tab-btn:hover:not(.active),
+      .theme-btn:hover {
+        border-color: var(--muted);
+      }
+      main {
+        max-width: 1360px;
+        margin: 18px auto 56px;
+        padding: 0 20px;
+      }
+      .top-bar {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-left: 4px solid var(--accent);
+        border-radius: 10px;
+        padding: 11px 15px;
+        margin-bottom: 18px;
+        font-size: 12.8px;
+        color: var(--muted);
+      }
+      .top-bar strong {
+        color: var(--fg);
+      }
+      code {
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        padding: 1px 4px;
+        border-radius: 4px;
+        font-size: 12px;
+      }
+      pre code {
+        background: none;
+        border: none;
+        padding: 0;
+        font-size: inherit;
+      }
+      .bug-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 20px;
+        box-shadow: var(--shadow);
+      }
+      .bug-card.hidden {
+        display: none;
+      }
+      .bug-header {
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 12px;
+        margin-bottom: 14px;
+      }
+      .bug-title-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 5px;
+      }
+      .bug-num {
+        font-size: 12px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+      }
+      .badge {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 999px;
+      }
+      .sev-high {
+        background: var(--high-bg);
+        color: var(--high-fg);
+      }
+      .sev-med {
+        background: var(--med-bg);
+        color: var(--med-fg);
+      }
+      .sev-low {
+        background: var(--low-bg);
+        color: var(--low-fg);
+      }
+      .badge-neutral {
+        background: var(--surface-2);
+        color: var(--muted);
+        border: 1px solid var(--border);
+      }
+      .bug-header h2 {
+        margin: 0 0 4px;
+        font-size: 19.5px;
+      }
+      .tldr-line {
+        margin: 0;
+        font-size: 13.5px;
+        color: var(--muted);
+      }
+      .split-panel {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+      @media (max-width: 980px) {
+        .split-panel {
+          grid-template-columns: 1fr;
+        }
+      }
+      .panel {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px;
+        background: var(--bg);
+        min-width: 0;
+      }
+      .panel-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+      }
+      .panel-head h3 {
+        margin: 0;
+        font-size: 14.5px;
+      }
+      .panel-tag {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--muted);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        padding: 2px 7px;
+        border-radius: 6px;
+      }
+      .meta-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12.2px;
+        margin-bottom: 11px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .meta-table th,
+      .meta-table td {
+        text-align: left;
+        padding: 5px 8px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      .meta-table th {
+        color: var(--muted);
+        font-weight: 600;
+        white-space: nowrap;
+        width: 1%;
+      }
+      .meta-table tr:last-child th,
+      .meta-table tr:last-child td {
+        border-bottom: none;
+      }
+      .orient-table {
+        margin-bottom: 0;
+      }
+      .field-block {
+        margin-bottom: 11px;
+      }
+      .field-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 4px;
+      }
+      .field-head label {
+        font-size: 11.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+      }
+      .copy-btn {
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--fg);
+        font-size: 11.5px;
+        font-weight: 600;
+        padding: 2px 9px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .copy-btn:hover {
+        border-color: var(--accent);
+      }
+      .copy-btn.copied {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+      }
+      .code-box {
+        margin: 0;
+        padding: 9px 11px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+        line-height: 1.48;
+        white-space: pre-wrap;
+        word-break: break-word;
+        max-height: 410px;
+        overflow: auto;
+      }
+      .code-box.single-line {
+        max-height: none;
+      }
+      .rich-preview {
+        padding: 12px 14px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-size: 13px;
+        overflow-x: auto;
+      }
+      .diff-details {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--surface);
+        overflow: hidden;
+        margin-bottom: 11px;
+      }
+      .diff-details summary {
+        list-style: none;
+        padding: 8px 11px;
+        font-size: 12.2px;
+        font-weight: 600;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        background: var(--surface-2);
+        border-bottom: 1px solid var(--border);
+      }
+      .diff-details:not([open]) summary {
+        border-bottom: none;
+      }
+      .diff-box {
+        margin: 0;
+        padding: 7px 0;
+        background: var(--code-bg);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 11.8px;
+        line-height: 1.44;
+        overflow-x: auto;
+        max-height: 420px;
+        overflow-y: auto;
+      }
+      .dl {
+        display: block;
+        min-height: 1.44em;
+        padding: 0 11px;
+        white-space: pre;
+      }
+      .d-add {
+        background: var(--add-bg);
+        color: var(--add-fg);
+      }
+      .d-del {
+        background: var(--del-bg);
+        color: var(--del-fg);
+      }
+      .d-hunk {
+        background: var(--hunk-bg);
+        color: var(--hunk-fg);
+        font-weight: 600;
+      }
+      .d-file {
+        color: var(--muted);
+        font-weight: 700;
+      }
+      .tbl-wrap {
+        overflow-x: auto;
+      }
+      .data-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12.5px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .data-table th,
+      .data-table td {
+        text-align: left;
+        padding: 7px 10px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      .data-table th {
+        background: var(--surface-2);
+        color: var(--muted);
+        font-weight: 700;
+      }
+      .data-table tr:last-child td {
+        border-bottom: none;
+      }
+      .sr-only {
+        position: absolute;
+        left: -9999px;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+      }
+      footer {
+        text-align: center;
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 22px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <div>
+          <h1>__TITLE__</h1>
+          __SUBTITLE_HTML__
+        </div>
+      </div>
+      <div class="nav-tabs">
+        __TABS_HTML__
+        <button class="theme-btn" id="themeToggle">Theme</button>
+      </div>
+    </header>
+
+    <main>__TOP_BAR_HTML__ __CARDS_HTML__ __FOOTER_HTML__</main>
+
+    <script type="application/json" id="copy-payloads">
+      __COPY_PAYLOADS_JSON__
+    </script>
+    <script>
+      const root = document.documentElement;
+      const savedTheme = (() => {
+        try {
+          return localStorage.getItem("review-sheet-theme");
+        } catch (_) {
+          return null;
+        }
+      })();
+      if (savedTheme === "dark" || savedTheme === "light") {
+        root.dataset.theme = savedTheme;
+      } else if (!root.dataset.theme) {
+        const prefersDark =
+          window.matchMedia &&
+          window.matchMedia("(prefers-color-scheme: dark)").matches;
+        root.dataset.theme = prefersDark ? "dark" : "light";
+      }
+      document.getElementById("themeToggle").addEventListener("click", () => {
+        const next = root.dataset.theme === "dark" ? "light" : "dark";
+        root.dataset.theme = next;
+        try {
+          localStorage.setItem("review-sheet-theme", next);
+        } catch (_) {}
+      });
+
+      const tabs = document.querySelectorAll(".tab-btn");
+      const cards = document.querySelectorAll(".bug-card");
+      tabs.forEach((btn) =>
+        btn.addEventListener("click", () => {
+          const val = btn.dataset.filter;
+          tabs.forEach((b) =>
+            b.classList.toggle("active", b.dataset.filter === val),
+          );
+          cards.forEach((c) =>
+            c.classList.toggle(
+              "hidden",
+              val !== "all" && c.dataset.card !== val,
+            ),
+          );
+        }),
+      );
+
+      const copyPayloads = (() => {
+        const el = document.getElementById("copy-payloads");
+        try {
+          return el ? JSON.parse(el.textContent) : {};
+        } catch (_) {
+          return {};
+        }
+      })();
+
+      function flash(btn, msg, ok) {
+        if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent;
+        if (btn._flashTimer) clearTimeout(btn._flashTimer);
+        btn.textContent = msg;
+        btn.classList.toggle("copied", Boolean(ok));
+        btn._flashTimer = setTimeout(() => {
+          btn.textContent = btn.dataset.origLabel;
+          btn.classList.remove("copied");
+          btn._flashTimer = null;
+        }, 1400);
+      }
+
+      function execCopyPlain(text) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.className = "sr-only";
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try {
+          ok = Boolean(document.execCommand("copy"));
+        } catch (_) {
+          ok = false;
+        }
+        document.body.removeChild(ta);
+        return ok;
+      }
+
+      document.querySelectorAll(".copy-btn[data-copy-id]").forEach((btn) => {
+        btn.addEventListener("click", async (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const id = btn.dataset.copyId;
+          const text = Object.prototype.hasOwnProperty.call(copyPayloads, id)
+            ? copyPayloads[id]
+            : (document.getElementById(id)?.textContent ?? "");
+          try {
+            await navigator.clipboard.writeText(text);
+            flash(btn, "Copied!", true);
+          } catch (_) {
+            if (execCopyPlain(text)) {
+              flash(btn, "Copied!", true);
+            } else {
+              flash(btn, "Select manually", false);
+            }
+          }
+        });
+      });
+
+      document
+        .querySelectorAll(".copy-rich-btn[data-rich-id]")
+        .forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const el = document.getElementById(btn.dataset.richId);
+            if (!el) return;
+            try {
+              const htmlBlob = new Blob([el.innerHTML], { type: "text/html" });
+              const textBlob = new Blob([el.innerText], { type: "text/plain" });
+              await navigator.clipboard.write([
+                new ClipboardItem({
+                  "text/html": htmlBlob,
+                  "text/plain": textBlob,
+                }),
+              ]);
+              flash(btn, "Copied Rich HTML!", true);
+            } catch (_) {
+              // Fallback for file:// URLs where ClipboardItem may be restricted.
+              let ok = false;
+              const sel = window.getSelection();
+              try {
+                const range = document.createRange();
+                range.selectNodeContents(el);
+                sel.removeAllRanges();
+                sel.addRange(range);
+                ok = Boolean(document.execCommand("copy"));
+              } catch (_) {
+                ok = false;
+              }
+              if (ok) {
+                sel.removeAllRanges();
+                flash(btn, "Copied Rich HTML!", true);
+              } else {
+                // Keep content selected so the user can press Ctrl+C manually.
+                flash(btn, "Select manually", false);
+              }
+            }
+          });
+        });
+    </script>
+  </body>
+</html>

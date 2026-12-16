@@ -87,7 +87,12 @@ in {
       name: source:
         lib.nameValuePair ".codex/skills/${name}" {inherit source;}
     )
-    skills;
+    skills
+    // {
+      # Out-of-store so procedure edits are live without a switch.
+      ".claude/skills/review-sheet".source = liveLink "agents/skills/review-sheet";
+      ".codex/skills/review-sheet".source = liveLink "agents/skills/review-sheet";
+    };
 
   xdg.dataFile =
     lib.mapAttrs' (

@@ -116,11 +116,11 @@
         "zon2nix": "zon2nix"
       },
       "locked": {
-        "lastModified": 1797393461,
-        "narHash": "sha256-jrx1cLDY4FU4Ada3R1nbTL2pogK05OLev3vcGnLLXe8=",
+        "lastModified": 1797439596,
+        "narHash": "sha256-L95ybWbqL/5AwegN2ONuE6BZat6peO048pGHaHiHpAI=",
         "owner": "ghostty-org",
         "repo": "ghostty",
-        "rev": "5d1dc626f6e6ca98cf6187042837c4c6ca1996f9",
+        "rev": "86836ac85f02af3443454f0731b176b1b73211bf",
         "type": "github"
       },
       "original": {
@@ -228,11 +228,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797326169,
-        "narHash": "sha256-VZgGMe8bkW3JdymVLNgof4rx+49QVEEuOel2+kxzZo4=",
+        "lastModified": 1797437764,
+        "narHash": "sha256-uXzoHmLzVUYS/7Q3vt+3KKvh5Ldli6KK6kWO3so3T2Q=",
         "owner": "nix-community",
         "repo": "neovim-nightly-overlay",
-        "rev": "5d889dc832c72a3223e298931a2787edfc58d6b7",
+        "rev": "a41fe949b14ae8c03d78fc6fe763c4779770ee26",
         "type": "github"
       },
       "original": {
@@ -244,11 +244,11 @@
     "neovim-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1797209705,
-        "narHash": "sha256-En2SYbhRfW+lmyTzVYgNPx6OPSnZwBcVytTqqgvDOjc=",
+        "lastModified": 1797378239,
+        "narHash": "sha256-KgEo74hKGLGx8hzhxPBEDpyaSsPPJnQU7Gvcgkk3sRU=",
         "owner": "neovim",
         "repo": "neovim",
-        "rev": "f6ee388daee1c62c023de6107b1886764b5942e4",
+        "rev": "49ae75e26a6fe98bcd912fb0a88862add099942a",
         "type": "github"
       },
       "original": {
@@ -399,11 +399,11 @@
     "rime_essay": {
       "flake": false,
       "locked": {
-        "lastModified": 1797167231,
-        "narHash": "sha256-SQB+G8ogK+zDuSAUV8GBGTXLXJ7gdcUn/4dPzzBIrKo=",
+        "lastModified": 1797435226,
+        "narHash": "sha256-iHMLFO3JbrenfZo0VYe072Vq00tJsCmM4HJrjRSyalA=",
         "owner": "rime",
         "repo": "rime-essay",
-        "rev": "aacf6d4b09294574231b56630584b62707c5aa27",
+        "rev": "231c194e114d0cdd33cb8efb436d31faac55b8bc",
         "type": "github"
       },
       "original": {
@@ -463,11 +463,11 @@
     "rime_prelude": {
       "flake": false,
       "locked": {
-        "lastModified": 1796527231,
-        "narHash": "sha256-0wAi71Ho4LoqNQzFb60SdRRIegtC4dIMoPXfd6g9R4s=",
+        "lastModified": 1797434583,
+        "narHash": "sha256-IupZSo8oo/Gp2xJ5yLH4THRv2CaeC2xL/HLnslqKXFc=",
         "owner": "rime",
         "repo": "rime-prelude",
-        "rev": "cdda3e9a58eb8e980004c69daecd7692df48c02b",
+        "rev": "f84155789a78912f7b7dada7549618a7146345b7",
         "type": "github"
       },
       "original": {
@@ -479,11 +479,11 @@
     "rime_stroke": {
       "flake": false,
       "locked": {
-        "lastModified": 1787756496,
-        "narHash": "sha256-Tp0EOaM4uRkEGm9fV4o/lg7ddkj9z+FBn1PdX2o7fgQ=",
+        "lastModified": 1797419605,
+        "narHash": "sha256-NDkZY24mbKs0B9FCdMYe0z515IAqe1/MQtImBmulchE=",
         "owner": "rime",
         "repo": "rime-stroke",
-        "rev": "1e8fff9b9494ddec23b0cbc526bcfd8171a6fd48",
+        "rev": "f82e1d854e8bed022a743e6bbdeb798b6193ce07",
         "type": "github"
       },
       "original": {
@@ -495,11 +495,11 @@
     "rime_terra_pinyin": {
       "flake": false,
       "locked": {
-        "lastModified": 1789743004,
-        "narHash": "sha256-NS+UurPe7VglcImgsY/X+MH9g7opF7vsw8vVWKbUt3M=",
+        "lastModified": 1797419605,
+        "narHash": "sha256-3FuW8k2mne/dY7jXQZ5Rs1tm9rTxagQMhPXvNZAgfNE=",
         "owner": "rime",
         "repo": "rime-terra-pinyin",
-        "rev": "723e51bc266cf9464530c1ddedb856aa18e3da34",
+        "rev": "9883eb491ee51be286767c48999a47b6749fdba6",
         "type": "github"
       },
       "original": {
