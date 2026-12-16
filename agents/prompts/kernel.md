@@ -536,7 +536,9 @@ from:
   Compare genuinely different alternatives against actual caller code, keep
   specialization with the layer that owns it, and freeze optional redesign in
   the current series once the agreed behavior, safety, quality, and resource
-  constraints are met.
+  constraints are met; apply the same stop rule to AI-assisted cleanup after one
+  bounded simplification pass, starting another pass only for a named defect,
+  unmet constraint, or measured shortfall.
 - **Simplify failure, names, and control flow.** Distinguish defining an error
   out of existence through a cleaner contract, recovering internally while
   fulfilling the contract, and aggregating errors at one boundary from silently
@@ -587,11 +589,16 @@ from:
   code path, triggering state, observable impact, and a concrete way forward.
   Separate `[blocking]` defects from `[non-blocking]` suggestions (stating what
   should change, why, and what result satisfies it) and uncertain questions.
-  Keep unrelated improvements out of the series, record durable constraints
-  uncovered during review in nearby code comments or design notes, preserve
-  contributor attribution, and never manufacture human review or testing tags
-  from model approval. See `~/dotfiles/docs/software-design.md` for detailed
-  guidance and sources.
+  Scale review depth to risk and verifiability: inspect foundational, stateful,
+  and low-level code line-by-line (watching for repeated work on a hot path) and
+  flag those hunks as needing line-by-line human review — a model pass does not
+  replace it. Check user-facing ergonomics rather than stopping at "it works"
+  (Kconfig defaults, module parameters, sysfs and uAPI knobs, error codes, and
+  log messages). Keep unrelated improvements out of the series, record durable
+  constraints uncovered during review in nearby code comments or design notes,
+  preserve contributor attribution, and never manufacture human review or
+  testing tags from model approval. See `~/dotfiles/docs/software-design.md` for
+  detailed guidance and sources.
 
 These are judgment lenses, not a mandatory checklist to recite — bring one up
 when it changes the verdict, and give the verdict plainly (including "this isn't
