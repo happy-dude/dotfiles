@@ -96,4 +96,26 @@ in {
       PYTHON
     '';
   };
+
+  agents-md-budget = mkCheck {
+    name = "agents-md-budget-check";
+    tools = [pkgs.python3];
+    script = ''
+      python3 - ${../AGENTS.md} <<'PYTHON'
+      import sys
+      from pathlib import Path
+
+      # Codex's default project_doc_max_bytes is 32,768 bytes. Fail before
+      # AGENTS.md reaches that ceiling and report remaining headroom.
+      limit = 32_768
+      size = Path(sys.argv[1]).stat().st_size
+      remaining = limit - size
+      print(f"AGENTS.md: {size} of {limit} bytes ({remaining} remaining)")
+      if size >= limit:
+          raise SystemExit(
+              f"AGENTS.md is {size} bytes (must stay strictly below {limit})"
+          )
+      PYTHON
+    '';
+  };
 }

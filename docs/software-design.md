@@ -60,7 +60,11 @@ was planned, or defer necessary design indefinitely in the hope it will emerge.
 Once a design meets its agreed behavior, safety, quality, and resource
 constraints, stop adding optional design improvements to the current series;
 reopen the design for evidence of a defect or unmet requirement, not merely
-because another attractive alternative appeared.
+because another attractive alternative appeared. Apply the same stop rule to
+AI-assisted cleanup and optimization passes: after one bounded simplification
+pass, start another pass only for a named defect, unmet constraint, or measured
+shortfall, because open-ended "make it cleaner" loops keep rearranging working
+code without improving it.
 
 A prototype answers a question. Keep it separate from a finished implementation
 until it meets the real safety, error-handling, and verification requirements.
@@ -466,9 +470,12 @@ tests, comments, and relevant history. An awkward branch may encode a real
 compatibility or recovery requirement.
 
 Keep the system working between steps. Separate moves and mechanical changes
-from behavioral changes where that makes the patch easier to verify. Maintain
-interfaces deliberately, migrate callers together, and use the project's
-formatter and checks rather than restyling by hand.
+from behavioral changes where that makes the patch easier to verify. When
+delegating a multi-step change to coding agents, slice the plan before
+dispatching it into individually human-reviewable, dependency-ordered commits
+whose intermediate states build and work, rather than one oversized diff.
+Maintain interfaces deliberately, migrate callers together, and use the
+project's formatter and checks rather than restyling by hand.
 
 Revise abstractions when their assumptions fail. Keep that work bounded and
 checkable rather than freezing a poor design or hiding a speculative rewrite
@@ -501,11 +508,16 @@ and focused logs. Logging should help reconstruct the important operation and
 its failures without leaking credentials or private content. Request IDs can
 help when work crosses processes; logging every branch is not a universal rule.
 
-Reason back from the first reliable evidence before changing code. When a result
-is surprising, check the harness and executed artifact too: verify which binary,
-store path, generated configuration, and environment actually ran, and whether
-the check can distinguish failure from success. Reduce the input or change range
-while preserving the failure, and choose experiments that distinguish specific
+Reason back from the first reliable evidence before changing code. Treat a
+third-party bug report's diagnosis or severity claim as a hypothesis: reproduce
+from first principles when safe and authorized (using a disposable VM or test
+environment for crash reproducers), or otherwise trace the failing path in
+source, and state what was not reproduced or which configurations remain
+unverified before proposing a fix. When a result is surprising, check the
+harness and executed artifact too: verify which binary, store path, generated
+configuration, and environment actually ran, and whether the check can
+distinguish failure from success. Reduce the input or change range while
+preserving the failure, and choose experiments that distinguish specific
 hypotheses. Repeated offsets or size thresholds are clues, not diagnoses. For
 intermittent failures, compare environments and record the conditions and
 frequency instead of claiming a deterministic reproducer.
@@ -573,11 +585,35 @@ self-review. Before asking others to read a change:
   refactored ones, describe reversibility and how failures would be debugged,
   state what review already happened (self-review, pair review, or model
   passes), and list open questions.
-- **Check beyond literal correctness.** Look for missed sibling doppelgangers,
-  cliffy or accidentally quadratic paths, and accidental complexity — run a
-  deliberate simplification pass (such as
+- **Scale review depth to risk and verifiability.** Treat review depth as a
+  spectrum rather than an all-or-nothing switch; when a change spans tiers, the
+  stricter tier wins:
+  - _Throwaway prototypes and demos:_ minimal code review while exploring — see
+    "A prototype answers a question" above, and keep prototypes out of
+    production until hardened.
+  - _Well-specified glue with an independent verification oracle:_ bindings or
+    mechanical adapters verified against an independent reference implementation
+    or differential test suite (not generated alongside the code; see "Test
+    behavior at useful boundaries" above) can focus manual review on contracts,
+    invariants, and test non-tautology rather than inspecting every generated
+    line. This reduces line-by-line reading only for properties the oracle
+    actually covers; it does not waive the submitter's duty to understand and
+    defend the change (`AGENTS.md`) or an upstream project's review policy.
+  - _Foundational, stateful, or low-level code:_ kernel code, drivers, shared
+    libraries, activation materializers, and security boundaries require
+    line-by-line human review (alongside model review where project policy
+    permits) — first-pass AI output in these layers often carries logical
+    defects such as repeated work on a hot path, missed platform cases, or
+    special-casing a symptom instead of fixing the general cause.
+- **Check beyond literal correctness — and check ergonomics.** Look for missed
+  sibling doppelgangers, cliffy or accidentally quadratic paths, and accidental
+  complexity — run one bounded simplification pass (such as
   [`write-it-normal`](https://github.com/hawkw/prompts/tree/main/skills/write-it-normal))
-  when an LLM assisted with the change.
+  when an LLM assisted with the change, and start further passes only for a
+  named defect, unmet constraint, or measured shortfall. Also check whether the
+  result feels reasonable to configure and operate ("works well", not merely
+  "works"): models can satisfy a specification while adding extra flags, awkward
+  onboarding steps, or rough user-facing defaults.
 - **Keep review communication human-authored.** Never paste raw LLM review
   output onto a review, even attributed; verify, prioritize, and write review
   comments and replies in your own voice.
@@ -613,6 +649,12 @@ self-review. Before asking others to read a change:
   [Oxide RFD 801: Technical Review at Oxide](https://rfd.shared.oxide.computer/rfd/0801).
   Primacy of artifacts, reviewer orientation, risk and reversibility,
   tautological verification, big theory statements, and LLM review hygiene.
+- Mitchell Hashimoto on _The Peterman Pod_,
+  [How To Be A Great Engineer In The AI Era](https://www.developing.dev/p/e079-mitchell-hashimoto)
+  (December 14, 2026). Risk-and-verifiability review spectrum, stop conditions
+  for iterative AI cleanup, user-facing ergonomics vs. "it works", human-
+  reviewable agent task slicing, and first-principles reproduction of external
+  bug reports.
 - W. J. King, _The Unwritten Laws of Engineering_, American Society of
   Mechanical Engineers, originally published in _Mechanical Engineering_,
   May–July 1944, and the revised excerpts with James G. Skakoon in _Mechanical

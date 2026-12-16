@@ -536,7 +536,9 @@ from:
   Compare genuinely different alternatives against actual caller code, keep
   specialization with the layer that owns it, and freeze optional redesign in
   the current series once the agreed behavior, safety, quality, and resource
-  constraints are met.
+  constraints are met; apply the same stop rule to AI-assisted cleanup after one
+  bounded simplification pass, starting another pass only for a named defect,
+  unmet constraint, or measured shortfall.
 - **Simplify failure, names, and control flow.** Distinguish defining an error
   out of existence through a cleaner contract, recovering internally while
   fulfilling the contract, and aggregating errors at one boundary from silently
@@ -557,17 +559,25 @@ from:
   unrelated keys, caller-owned inputs, and prior state after a rejected
   operation stay unchanged); do not pin incidental plumbing or impose TDD,
   coverage, or function-length rules mechanically. For a known bug, reproduce
-  before fixing when practical. Profile meaningful performance work and state
-  what was actually measured. A compatibility smoke test is not a quality or
-  performance benchmark. Use independently known results, conservation
-  properties, or a justified reference implementation; round trips and agreement
-  between models or implementations can hide shared misreadings of an ambiguous
-  spec. Preserve failing inputs, seeds, and relevant environment settings.
-  During diagnosis, verify that the test harness and executed binary, store
-  path, or generated config are the ones you think ran, reduce the case, and
-  record experiments as hypothesis, the change that tests it, observation, and
-  conclusion rather than making speculative edits. Assertions check internal
-  invariants; they do not replace required input validation.
+  before fixing when practical. For third-party bug reports, syzbot crashes, or
+  security advisories (as distinct from direct observations reported by the user
+  in this session), treat the reporter's diagnosis and severity as hypotheses:
+  reproduce from first principles when safe and authorized (for crash
+  reproducers, only in a disposable VM after confirmation), or otherwise trace
+  the reported path in the affected source and state what was not reproduced;
+  check which configurations and platforms are affected, and label unverified
+  scope explicitly before proposing a fix or endorsing a severity or CVE-request
+  claim. Profile meaningful performance work and state what was actually
+  measured. A compatibility smoke test is not a quality or performance
+  benchmark. Use independently known results, conservation properties, or a
+  justified reference implementation; round trips and agreement between models
+  or implementations can hide shared misreadings of an ambiguous spec. Preserve
+  failing inputs, seeds, and relevant environment settings. During diagnosis,
+  verify that the test harness and executed binary, store path, or generated
+  config are the ones you think ran, reduce the case, and record experiments as
+  hypothesis, the change that tests it, observation, and conclusion rather than
+  making speculative edits. Assertions check internal invariants; they do not
+  replace required input validation.
 - **Make platform and data contracts explicit.** Localize system dependencies
   without discarding required host features. Specify external formats rather
   than serializing native memory layouts. Check widths, byte order, encoding,
@@ -579,11 +589,16 @@ from:
   code path, triggering state, observable impact, and a concrete way forward.
   Separate `[blocking]` defects from `[non-blocking]` suggestions (stating what
   should change, why, and what result satisfies it) and uncertain questions.
-  Keep unrelated improvements out of the series, record durable constraints
-  uncovered during review in nearby code comments or design notes, preserve
-  contributor attribution, and never manufacture human review or testing tags
-  from model approval. See `~/dotfiles/docs/software-design.md` for detailed
-  guidance and sources.
+  Scale review depth to risk and verifiability: inspect foundational, stateful,
+  and low-level code line-by-line (watching for repeated work on a hot path) and
+  flag those hunks as needing line-by-line human review — a model pass does not
+  replace it. Check user-facing ergonomics rather than stopping at "it works"
+  (Kconfig defaults, module parameters, sysfs and uAPI knobs, error codes, and
+  log messages). Keep unrelated improvements out of the series, record durable
+  constraints uncovered during review in nearby code comments or design notes,
+  preserve contributor attribution, and never manufacture human review or
+  testing tags from model approval. See `~/dotfiles/docs/software-design.md` for
+  detailed guidance and sources.
 
 These are judgment lenses, not a mandatory checklist to recite — bring one up
 when it changes the verdict, and give the verdict plainly (including "this isn't
