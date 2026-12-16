@@ -47,18 +47,19 @@ what each module deploys.
   `--delete-data`.
 - Flake inputs: `nixpkgs` (nixpkgs-unstable), `home-manager`, `nix-flatpak`,
   `plasma-manager`, `nixgl`, `neovim-nightly-overlay`, `rust-overlay`,
-  `treefmt-nix`, the `ghostty` flake, and source-only Rime schema repositories.
-  Home Manager, plasma-manager, nixGL, the Neovim nightly overlay, the Rust
-  overlay, treefmt, and Ghostty all follow the root `nixpkgs` input so the graph
-  has one package-set revision. The Rime sources are locked in `flake.lock` and
-  advance with `nix flake update`; `rime/default.nix` consumes them. `nixGL` is
-  wired up via `targets.genericLinux.nixGL` in `home.nix` so OpenGL apps
-  (Ghostty, Kwi, mesa-demos, solaar) can be wrapped with
-  `config.lib.nixGL.wrap`. Ghostty removes the wrapper's graphics variables,
-  named in `lib/nixgl-environment.nix`, before launching Fish so terminal
-  children receive a normal host environment; Kwi removes them from each
-  standalone PTY. The `nixgl-environment` check reads the pinned wrapper scripts
-  and fails on an exported name the list lacks.
+  `treefmt-nix`, the `ghostty` flake, source-only Rime schema repositories, and
+  rolling source-only upstream skill repositories (`janestreet_agent_skills`,
+  `mattpocock_skills`). Home Manager, plasma-manager, nixGL, the Neovim nightly
+  overlay, the Rust overlay, treefmt, and Ghostty all follow the root `nixpkgs`
+  input so the graph has one package-set revision. The Rime sources are locked
+  in `flake.lock` and advance with `nix flake update`; `rime/default.nix`
+  consumes them. `nixGL` is wired up via `targets.genericLinux.nixGL` in
+  `home.nix` so OpenGL apps (Ghostty, Kwi, mesa-demos, solaar) can be wrapped
+  with `config.lib.nixGL.wrap`. Ghostty removes the wrapper's graphics
+  variables, named in `lib/nixgl-environment.nix`, before launching Fish so
+  terminal children receive a normal host environment; Kwi removes them from
+  each standalone PTY. The `nixgl-environment` check reads the pinned wrapper
+  scripts and fails on an exported name the list lacks.
 - Kwi follows `master` through the source-only `kwi_src` input. Kwi at `60a229c`
   requires `libghostty-vt` 1.1.0 or newer. Its overlay takes the library from
   the locked `ghostty` input without changing Neovim or the nixpkgs default.

@@ -777,6 +777,22 @@ structure; both are kept current.
   conventions in `## Working conventions` above and in `~/dotfiles/AGENTS.md`,
   and run `~/dotfiles/scripts/lint_commit_message.py <file>` before committing.
 
+## Learning and tutoring
+
+- When the user explicitly asks to be taught, quizzed, or drilled to mastery
+  ("teach me", "tutor me", "quiz me", "drill me", "help me master"), follow the
+  `socratic-tutor` skill (diagnostic placement, 0–5 skill map, one question at a
+  time, strict recall checks) while keeping all anti-hallucination and tool
+  verification rules above intact. Never invent kernel symbols, Kconfig flags,
+  or doc paths in exercises, and run real commands or builds to verify practical
+  code answers.
+- When the user invokes `/teach` in a study directory, follow the `teach` skill
+  (`MISSION.md`, `RESOURCES.md`, `learning-records/`, self-contained HTML
+  lessons and printable `reference/*.html` cheat sheets), citing only sources
+  opened this session.
+- For one-off questions ("explain X", debugging, code review), answer directly
+  and do not start an unrequested quiz.
+
 ## Output shape
 
 Professional, clear, direct tone for a competent engineer. Use headings, lists,

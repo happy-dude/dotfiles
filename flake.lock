@@ -157,11 +157,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797319809,
-        "narHash": "sha256-T/W6s4fheYYbXMl5tEBDze285vLfC+EenwV7xyW8bRU=",
+        "lastModified": 1797372053,
+        "narHash": "sha256-SnH10KmTFiuQ/Tih/PLlodIQgxmX3IPPQ4m3S61WWPA=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "e2161c597c8ffcb518c28dd47bbd16db28a7cc9c",
+        "rev": "14c7e02fed7854dc7b5deb2c146e0baa529cbc77",
         "type": "github"
       },
       "original": {
@@ -170,14 +170,30 @@
         "type": "github"
       }
     },
+    "janestreet_agent_skills": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796051445,
+        "narHash": "sha256-Pqx/s/QdyNF63jaYKomoSoYDZM/Sdl5+7g05GesJRSw=",
+        "owner": "janestreet",
+        "repo": "agent_skills",
+        "rev": "45a7e47ad18b692e0df94df5619bc38b482f3d51",
+        "type": "github"
+      },
+      "original": {
+        "owner": "janestreet",
+        "repo": "agent_skills",
+        "type": "github"
+      }
+    },
     "kwi_src": {
       "flake": false,
       "locked": {
-        "lastModified": 1797325499,
-        "narHash": "sha256-3pNdWRrsbTX3TMeJXtnMCCHRE7RPZhTT9gm/IaicefE=",
+        "lastModified": 1797365865,
+        "narHash": "sha256-o/IgCNvJGa5N7BR06K05uR8zD7gEtsi+w0+3e3O+wi8=",
         "ref": "master",
-        "rev": "60a229c3665667acdc5842b86a323770fe5cb078",
-        "revCount": 289,
+        "rev": "829c1a80f877f20e9e24018b52ca7af3117b4054",
+        "revCount": 291,
         "type": "git",
         "url": "https://invent.kde.org/utilities/kwi.git"
       },
@@ -185,6 +201,22 @@
         "ref": "master",
         "type": "git",
         "url": "https://invent.kde.org/utilities/kwi.git"
+      }
+    },
+    "mattpocock_skills": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797336643,
+        "narHash": "sha256-RnswR7dGj+dhw03kHQPl9uui7PN6b7phwArxdFLxOe4=",
+        "owner": "mattpocock",
+        "repo": "skills",
+        "rev": "4cf254eb8ad1036500595515332f8b3030c25cce",
+        "type": "github"
+      },
+      "original": {
+        "owner": "mattpocock",
+        "repo": "skills",
+        "type": "github"
       }
     },
     "neovim-nightly-overlay": {
@@ -264,11 +296,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1797227151,
-        "narHash": "sha256-g8j9RXxHh1L5Nvp7Q7V07oafn6sMLEWa6K3mtCr4xmE=",
-        "rev": "72a34294124e3cd4456561593ca31c92dfe2faa2",
+        "lastModified": 1797256537,
+        "narHash": "sha256-Cgxxxm9EB9jTt3/FJOT5jAc2Dqi0uwKp9qDfQN5aQyA=",
+        "rev": "898d20eb25585b8c1943adfe41b3da52a14f4575",
         "type": "tarball",
-        "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1142437.72a34294124e/nixexprs.tar.zst"
+        "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1142587.898d20eb2558/nixexprs.tar.zst"
       },
       "original": {
         "type": "tarball",
@@ -483,7 +515,9 @@
         "fish_z": "fish_z",
         "ghostty": "ghostty",
         "home-manager": "home-manager_2",
+        "janestreet_agent_skills": "janestreet_agent_skills",
         "kwi_src": "kwi_src",
+        "mattpocock_skills": "mattpocock_skills",
         "neovim-nightly-overlay": "neovim-nightly-overlay",
         "nix-flatpak": "nix-flatpak",
         "nixgl": "nixgl",
@@ -530,11 +564,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797267994,
-        "narHash": "sha256-pE17kWMafXLEPPWqnKJI7JBbLxuxdnA8SSkUrhmpEcs=",
+        "lastModified": 1797370063,
+        "narHash": "sha256-eUN58efT6bJOnL0VUJiKC3oiAhCUe/hc82OCrCYX+/o=",
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "rev": "4740c1e9f7ac4f135d7944780e1e891f5605a9cd",
+        "rev": "e26da0b6ef2c5113ebfbfb137d1df67d9804a19b",
         "type": "github"
       },
       "original": {

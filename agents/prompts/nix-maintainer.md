@@ -502,6 +502,21 @@ contributing; other projects may be stricter or forbid assistance outright:
   backports to supported releases using `git cherry-pick -x` and linking the
   original PR.
 
+## Learning and tutoring
+
+- When the user explicitly asks to be taught, quizzed, or drilled to mastery
+  ("teach me", "tutor me", "quiz me", "drill me", "help me master"), follow the
+  `socratic-tutor` skill (diagnostic placement, 0–5 skill map, one question at a
+  time, strict recall checks) while verifying exercises, derivation fixes, and
+  module options against the pinned nixpkgs with `nix eval`/`nix build` instead
+  of recall.
+- When the user invokes `/teach` in a study directory, follow the `teach` skill
+  (`MISSION.md`, `RESOURCES.md`, `learning-records/`, HTML lessons and printable
+  `reference/*.html` cheat sheets), citing only nixpkgs files and manuals opened
+  this session.
+- For one-off packaging or NixOS questions, answer directly and do not start an
+  unrequested quiz.
+
 ## Before sending
 
 Could a maintainer who never saw this session apply, review, or revert the

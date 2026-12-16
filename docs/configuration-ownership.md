@@ -138,7 +138,18 @@ and installs StyLua's config under `~/.config/stylua`.
   Manager switches any link, so a settings file that cannot be merged stops the
   switch while the previous generation is intact.
 - **`agents/`** holds canonical `kernel`, `language`, and `nix-maintainer`
-  prompts. Nix reads their Markdown bodies and frontmatter to generate
+  prompts and deploys curated upstream learning skills (`socratic-tutor` from
+  `janestreet_agent_skills` and `teach` from `mattpocock_skills`) to both
+  `~/.claude/skills/` (Claude Code, OpenCode, and omp) and `~/.codex/skills/`
+  (Codex). Both skill repositories are rolling `flake = false` inputs whose
+  locked revisions advance on `nix flake update`; `agents/default.nix` links
+  only the named subdirectories so newly added upstream skills do not activate
+  without review, and `agents/check.nix` verifies their `SKILL.md` frontmatter
+  and `teach`'s companion format templates on every `nix flake check`. Kagi
+  assistants have no filesystem skill loader and sit near the 20,000-character
+  prompt cap, so `kagi-*.md` stay unchanged; for Socratic drills in Kagi web
+  chat, paste `socratic-tutor/SKILL.md` into a dedicated Kagi Assistant. Nix
+  reads the canonical prompt Markdown bodies and frontmatter to generate
   corresponding Codex, OpenCode, and oh-my-pi agents without checked-in
   generated artifacts, plus Codex profile templates. `agents/codex.nix` owns the
   profile materializer, the guarded agent-directory ownership migration, and

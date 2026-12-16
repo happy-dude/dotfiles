@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   pkgs,
   ...
@@ -9,6 +10,12 @@
   toml = pkgs.formats.toml {};
   codex = import ./codex.nix {inherit pkgs;};
   prompts = import ./prompts.nix {inherit lib;};
+  # Pin named upstream skill subdirectories explicitly so `nix flake update`
+  # tracks HEAD for audited skills without silently activating new ones.
+  skills = {
+    socratic-tutor = "${inputs.janestreet_agent_skills}/socratic-tutor";
+    teach = "${inputs.mattpocock_skills}/skills/productivity/teach";
+  };
   withConfigSchema = name: source:
     pkgs.runCommand "codex-profile-${name}-with-schema.toml" {} ''
       {
@@ -68,7 +75,19 @@ in {
       name: source:
         lib.nameValuePair ".codex/agents/${name}.toml" {inherit source;}
     )
-    agentFiles;
+    agentFiles
+    # Claude Code, OpenCode, and omp discover skills under ~/.claude/skills;
+    # Codex discovers user skills under ~/.codex/skills.
+    // lib.mapAttrs' (
+      name: source:
+        lib.nameValuePair ".claude/skills/${name}" {inherit source;}
+    )
+    skills
+    // lib.mapAttrs' (
+      name: source:
+        lib.nameValuePair ".codex/skills/${name}" {inherit source;}
+    )
+    skills;
 
   xdg.dataFile =
     lib.mapAttrs' (
