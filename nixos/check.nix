@@ -38,6 +38,12 @@
     "wheel"
   ];
   missingGroups = lib.filter (g: !(lib.elem g schanGroups)) requiredGroups;
+  # Verify the install runbook formats the exact root UUID and ESP labels that
+  # hardware.nix mounts, derived from cfg.fileSystems rather than duplicated.
+  runbookText = builtins.readFile ../docs/nixos-nova-install.md;
+  rootUuid = lib.removePrefix "UUID=" cfg.fileSystems."/".device;
+  esp0Label = lib.removePrefix "/dev/disk/by-label/" cfg.fileSystems."/boot".device;
+  esp1Label = lib.removePrefix "/dev/disk/by-label/" cfg.fileSystems."/boot-fallback".device;
   espGuardText = cfg.system.preSwitchChecks.mirroredEspMounted or "";
   degradedEspGuard = degradedCfg.system.preSwitchChecks.mirroredEspMounted or "";
   buildDirSetting = cfg.nix.settings.build-dir or null;
@@ -55,10 +61,10 @@
     "nova: nix.settings.trusted-users must not grant @wheel blanket daemon root trust"
     ++ lib.optional (buildDirSetting == "/var/tmp" || buildDirSetting == "/tmp")
     "nova: nix.settings.build-dir must not point at world-writable ${toString buildDirSetting}"
-    ++ lib.optional (cfg.fileSystems."/".device != "UUID=ddad204f-110e-4266-9107-5d5534248c64")
-    "nova: root filesystem must use committed bcachefs UUID"
-    ++ lib.optional (cfg.fileSystems."/boot".device != "/dev/disk/by-label/NOVA_ESP0" || cfg.fileSystems."/boot-fallback".device != "/dev/disk/by-label/NOVA_ESP1")
-    "nova: /boot and /boot-fallback must mount by NOVA_ESP0 / NOVA_ESP1 labels"
+    ++ lib.optional (!(lib.hasPrefix "UUID=" cfg.fileSystems."/".device) || !(lib.hasInfix "--uuid=${rootUuid}" runbookText))
+    "nova: docs/nixos-nova-install.md must format / with hardware.nix's root UUID (${rootUuid})"
+    ++ lib.optional (!(lib.hasInfix "-n ${esp0Label}" runbookText) || !(lib.hasInfix "-n ${esp1Label}" runbookText))
+    "nova: docs/nixos-nova-install.md must label ESPs to match hardware.nix (${esp0Label}, ${esp1Label})"
     ++ lib.optional (!(cfg.boot.supportedFilesystems.bcachefs or false))
     "nova: bcachefs must be in boot.supportedFilesystems"
     ++ lib.optional (!hasUnlockService)
