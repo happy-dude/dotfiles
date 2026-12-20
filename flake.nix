@@ -5,6 +5,9 @@
     # Specify the source of Home Manager and Nixpkgs.
     nixpkgs.url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst";
 
+    # Stable NixOS channel for host OS configurations (separate from unstable HM).
+    nixpkgs-nixos.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.zst";
+
     home-manager = {
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -20,6 +23,13 @@
     # https://github.com/nix-community/neovim-nightly-overlay
     neovim-nightly-overlay = {
       url = "github:nix-community/neovim-nightly-overlay";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # Firefox Nightly prebuilt binaries for native NixOS profiles.
+    # https://github.com/nix-community/flake-firefox-nightly
+    firefox-nightly = {
+      url = "github:nix-community/flake-firefox-nightly";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -159,6 +169,7 @@
 
   outputs = {
     nixpkgs,
+    nixpkgs-nixos,
     home-manager,
     ghostty,
     treefmt-nix,
@@ -169,6 +180,10 @@
     system = "x86_64-linux";
     pkgs = import nixpkgs {
       inherit system;
+      config.allowUnfreePredicate = pkg:
+        builtins.elem (lib.getName pkg) [
+          "zoom"
+        ];
       overlays = [
         inputs.neovim-nightly-overlay.overlays.default
         inputs.rust-overlay.overlays.default
@@ -184,6 +199,17 @@
     # composition (module imports below) reads them here directly. Adding a
     # machine means stating its facts here.
     profiles = {
+      "schan@nova" = {
+        username = "schan";
+        desktop = "plasma";
+        nixPackage = null;
+        hasRustup = true;
+        hasFlatpak = false;
+        hasSolaar = true;
+        hostFcitx = true;
+        managePlasmaPanels = true;
+        isNixOS = true;
+      };
       schan = {
         username = "schan";
         desktop = "plasma";
@@ -223,6 +249,7 @@
             ./aerc
             ./agents
             ./bat
+            ./desktop-apps
             ./dictionaries
             ./emacs
             ./fish
@@ -266,20 +293,31 @@
           ++ lib.optional (profile.desktop == "plasma") ./kwi/preferences.nix;
       };
     homes = lib.mapAttrs (_: mkHome) profiles;
-    # Synthetic NixOS fixture built from schan (the profile scheduled to move)
-    # so Plasma, Flatpak, Solaar, host-provided Nix, and every isNixOS gate
-    # stay verified on every check before any live profile flips.
-    nixosProbe = mkHome (profiles.schan // {isNixOS = true;});
+    nixosConfigurations = {
+      nova = nixpkgs-nixos.lib.nixosSystem {
+        inherit system;
+        modules = [
+          ./nixos/hosts/nova
+        ];
+      };
+      nova-installer = nixpkgs-nixos.lib.nixosSystem {
+        inherit system;
+        modules = [
+          ./nixos/hosts/nova/installer.nix
+        ];
+      };
+    };
     devShells = import ./devshells {inherit inputs pkgs;};
     treefmtConfig = import ./treefmt.nix {
       inherit pkgs self treefmt-nix;
     };
     checksConfig = import ./checks {
-      inherit devShells homes lib nixosProbe pkgs profiles self;
+      inherit devShells homes lib nixosConfigurations pkgs profiles self;
       treefmtChecks = treefmtConfig.checks;
     };
   in {
     homeConfigurations = homes;
+    inherit nixosConfigurations;
     devShells.${system} = devShells;
     # Build against this flake's pkgs instead of home-manager.packages.${system}
     # so nixpkgs is not instantiated a second time. Mirrors home-manager's

@@ -460,9 +460,9 @@ the user's and yours.
   which a given system uses before assuming syntax. On full NixOS,
   `nixos-rebuild switch/test/boot` applies the system config (`test` doesn't
   persist across reboot, useful for a risky change); on non-NixOS Linux with
-  just Home Manager, `home-manager switch --flake .#<name>` is the equivalent
-  for user-level config — **this machine is the latter** (see "This machine's
-  dotfiles" below), so don't assume `nixos-rebuild` applies here.
+  just Home Manager, `home-manager switch --flake .` is the equivalent for
+  user-level config. Check which host you are on (see "This machine's dotfiles"
+  below): `nixos-rebuild` applies only on `nova`, not on Kinoite or Ubuntu.
   Kernel-specific: NixOS picks the kernel via `boot.kernelPackages` (e.g.
   `pkgs.linuxPackages_latest`, `linuxPackages_hardened`, a version-pinned
   `linuxPackages_6_9`); out-of-tree modules go through
@@ -725,14 +725,12 @@ rather than guessing conventions. It holds the standing rules and names the
 document under `~/dotfiles/docs/` that describes each part of the real
 structure; both are kept current.
 
-- **Hosts:** two Home Manager profiles on generic Linux, not NixOS: `schan`
-  (personal, Fedora Kinoite, KDE Plasma, host-provided Determinate Nix) and
-  `stachan` (work, managed Ubuntu, GNOME, host-installed Nix whose `nix.conf`
-  Home Manager validates against the locked Nix package). Each machine builds
-  its own output; `home-manager switch --flake .#$(whoami)`. Nothing here is a
-  NixOS module, so never reach for `nixos-rebuild`, and treat the differences
-  between the two as declared facts under `config.dotfiles.profile` rather than
-  tests against the username.
+- **Hosts:** three Home Manager profiles (`schan` on Fedora Kinoite,
+  `schan@nova` on NixOS, and `stachan` on work Ubuntu) plus the NixOS host
+  `nixosConfigurations.nova` under `nixos/`. Home Manager's `--flake .` resolves
+  `<user>@<short-host>` before `<user>`, and `nixos-rebuild` applies only on
+  `nova`. Treat host differences as declared facts under
+  `config.dotfiles.profile` rather than tests against the username.
 - **Layout:** `flake.nix` is composition only. Each application owns a directory
   with a `default.nix`, its native configuration files beside it, and an
   optional `check.nix`. `lib/` holds what modules share; `scripts/` holds the
@@ -747,9 +745,9 @@ structure; both are kept current.
   straight out of upstream documentation and back.
 - **Persistent changes:** propose first, then edit, then `nix fmt .`, then
   `nix flake check --show-trace --no-update-lock-file`, then
-  `home-manager build --flake .#$(whoami) --no-out-link --no-update-lock-file`.
-  Only after that, and only with explicit confirmation, `home-manager switch`. A
-  switch mutates the live profile; a build does not.
+  `home-manager build --flake . --no-out-link --no-update-lock-file`. Only after
+  that, and only with explicit confirmation, `home-manager switch`. A switch
+  mutates the live profile; a build does not.
 - **Run `nix flake check` after changing any signature, argument list, or
   fixture.** Evaluating a profile, building the checks, and running the shell
   suites fail independently: each module's `check.nix` imports internals
@@ -784,10 +782,12 @@ structure; both are kept current.
   series from it. Portable changes are replayed onto history rooted at the
   current `origin/main` with `./scripts/portable-series.sh start <name>`,
   developed in the worktree it reports, and exported with `export <name>`. The
-  export validates both profiles and writes a patch, manifest, checksum, and an
+  export validates every profile and writes a patch, manifest, checksum, and an
+
   apply script. Applying happens on the destination machine, which re-authors
   and signs the commits; neither script pushes, and review and push stay with
   the user.
+
 - **Commits:** follow the commit, documentation-split, and `Assisted-by:`
   conventions in `## Working conventions` above and in `~/dotfiles/AGENTS.md`,
   and run `~/dotfiles/scripts/lint_commit_message.py <file>` before committing.

@@ -76,9 +76,42 @@ SECTION_TIMES=()
 
 UPDATE_START_GIT_HEAD=""
 
-# Default to the flake output matching the current user (schan, stachan, ...),
-# so each machine switches its own config. Override with HOME_MANAGER_FLAKE.
-HOME_MANAGER_FLAKE="${HOME_MANAGER_FLAKE:-.#$(whoami)}"
+# Cache the resolved Home Manager target per run so build and switch use the
+# same target without running `nix eval` twice. Resolved explicitly rather than
+# passing `--flake .` because `home-manager` runs its lookup `nix eval` without
+# `--no-update-lock-file` and silently falls back on eval errors.
+RESOLVED_HOME_MANAGER_FLAKE=""
+
+resolve_home_manager_flake() {
+  local user host candidate has_candidate
+
+  if [ -n "${HOME_MANAGER_FLAKE:-}" ]; then
+    RESOLVED_HOME_MANAGER_FLAKE="$HOME_MANAGER_FLAKE"
+    return 0
+  fi
+
+  if [ -n "$RESOLVED_HOME_MANAGER_FLAKE" ]; then
+    return 0
+  fi
+
+  user="$(whoami)"
+  host="$(hostname -s 2>/dev/null || uname -n 2>/dev/null || true)"
+  host="${host%%.*}"
+  if [ -n "$host" ] && have nix; then
+    candidate="${user}@${host}"
+    if ! has_candidate="$(nix eval --no-update-lock-file ".#homeConfigurations" \
+      --apply "x: x ? \"$candidate\"")"; then
+      warn "Failed to query homeConfigurations for $candidate"
+      return 1
+    fi
+    if [ "$has_candidate" = "true" ]; then
+      RESOLVED_HOME_MANAGER_FLAKE=".#$candidate"
+      return 0
+    fi
+  fi
+
+  RESOLVED_HOME_MANAGER_FLAKE=".#$user"
+}
 
 #--------------------------------------------------------------------------------------------------
 # Usage
@@ -152,7 +185,7 @@ Environment:
       Quiet output (default).
 
   HOME_MANAGER_FLAKE=...
-      Flake target for home-manager. Default: .#<current user> (e.g. .#schan, .#stachan)
+      Flake target for home-manager. Default: .#<user>@<host> when exported, else .#<user>
 EOF
 }
 
@@ -326,8 +359,12 @@ run_home_manager_build() {
     return 127
   fi
 
+  resolve_home_manager_flake || {
+    section_end "failed"
+    return 1
+  }
   home-manager build \
-    --flake "$HOME_MANAGER_FLAKE" \
+    --flake "$RESOLVED_HOME_MANAGER_FLAKE" \
     --show-trace \
     --no-out-link \
     --no-update-lock-file || status=$?
@@ -550,8 +587,12 @@ run_home_manager_switch() {
     return 127
   fi
 
+  resolve_home_manager_flake || {
+    section_end "failed"
+    return 1
+  }
   home-manager switch \
-    --flake "$HOME_MANAGER_FLAKE" \
+    --flake "$RESOLVED_HOME_MANAGER_FLAKE" \
     --show-trace \
     --no-update-lock-file || status=$?
 

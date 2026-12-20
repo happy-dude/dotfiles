@@ -1,15 +1,13 @@
 # Assert every profile's capability record is internally consistent.
 #
-# Mapping over `allHomes` (live profiles plus the synthetic NixOS probe) means
-# a third profile or the future NixOS branch is covered automatically.
+# Mapping over `homes` covers both generic-Linux and live NixOS profiles
+# (`schan@nova`) without maintaining a synthetic fourth Home Manager evaluation.
 {
   homes,
   lib,
-  nixosProbe,
   pkgs,
 }: let
   mkCheck = import ../lib/mkCheck.nix {inherit pkgs;};
-  allHomes = homes // {nixos-probe = nixosProbe;};
   canonicalZedSettings = (pkgs.formats.json {}).generate "zed-user-settings" (
     builtins.fromJSON (builtins.readFile ../zed/.config/zed/settings.json)
   );
@@ -30,7 +28,7 @@
     zedActivationData = builtins.unsafeDiscardStringContext home.config.home.activation.zedSettingsActivation.data;
     usesCanonicalZedSettings = lib.hasInfix canonicalZedPath zedActivationData;
   in
-    # Force activationPackage evaluation so probe evaluation errors fail here.
+    # Force activationPackage evaluation so config errors fail in flake check.
     builtins.seq home.activationPackage.drvPath (
       lib.optional (p.managePlasmaPanels && p.desktop != "plasma")
       "${name}: managePlasmaPanels is set on a ${p.desktop} profile — only Plasma profiles import plasma-manager"
@@ -49,7 +47,8 @@
       ++ lib.optional (usesCanonicalZedSettings != p.isNixOS)
       "${name}: zedSettingsActivation must deploy canonical unwrapped settings iff dotfiles.profile.isNixOS holds"
     );
-  problems = lib.concatLists (lib.mapAttrsToList problemsFor allHomes);
+  hostGuard = import ../lib/host-guard.nix;
+  problems = lib.concatLists (lib.mapAttrsToList problemsFor homes);
 in {
   # TOML parsing cannot tell whether this tealdeer build supports a selected
   # TLS backend. Even an offline invocation processes that setting.
@@ -73,7 +72,57 @@ in {
     script =
       if problems == []
       then ''
-        echo 'profile invariants hold for: ${lib.concatStringsSep ", " (lib.attrNames allHomes)}'
+        # Verify every profile deploys the hardcoded /etc/NIXOS guard (no env
+        # bypass) and exercise both polarities of lib/host-guard.nix.
+        ${lib.concatStringsSep "\n" (lib.mapAttrsToList (
+            name: home: let
+              deployed = home.config.home.activation.checkProfileHostMatch.data;
+              expected = hostGuard {
+                inherit lib;
+                inherit (home.config.dotfiles.profile) isNixOS;
+              };
+            in
+              assert lib.assertMsg (deployed == expected) "${name}: checkProfileHostMatch must match lib/host-guard.nix with literal /etc/NIXOS"; ""
+          )
+          homes)}
+        (
+          ${hostGuard {
+          inherit lib;
+          isNixOS = true;
+          marker = "/dev/null";
+        }}
+        )
+        if (
+          ${hostGuard {
+          inherit lib;
+          isNixOS = true;
+          marker = "/nonexistent-dotfiles-marker";
+        }}
+        ) 2>/dev/null; then
+          echo "host-guard.nix allowed isNixOS=true without marker" >&2
+          exit 1
+        fi
+        (
+          ${hostGuard {
+          inherit lib;
+          isNixOS = false;
+          marker = "/nonexistent-dotfiles-marker";
+        }}
+        )
+        if (
+          ${hostGuard {
+          inherit lib;
+          isNixOS = false;
+          marker = "/dev/null";
+        }}
+        ) 2>/dev/null; then
+          echo "host-guard.nix allowed isNixOS=false with marker present" >&2
+          exit 1
+        fi
+
+
+        echo 'profile invariants hold for: ${lib.concatStringsSep ", " (lib.attrNames homes)}'
+
       ''
       else ''
         ${lib.concatMapStringsSep "\n" (p: "echo ${lib.escapeShellArg p} >&2") problems}

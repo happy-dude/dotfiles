@@ -65,6 +65,19 @@ The filter at `rclone/org-bisync.filter` excludes:
 The `.org` files and their referenced images are authoritative synchronized
 content. Org Roam rebuilds its per-machine database under the local XDG cache.
 
+## Full-account Box synchronization (`~/box`)
+
+`rclone/default.nix` also defines an opt-in hourly pair
+(`rclone-box-bisync.{service,timer}`, `OnCalendar = "hourly"`) and a
+`box-bisync` helper for `~/box` <-> `box:`. `rclone/box-bisync.filter` excludes
+`/[Oo][Rr][Gg]/` and editor lockfiles so `~/org -> ~/box/org` keeps its
+15-minute + inotify cadence with separate bisync state
+(`$XDG_STATE_HOME/rclone/box-bisync`), readiness marker (`box-bisync-ready`),
+and root `RCLONE_TEST` pair (`~/box/RCLONE_TEST` and `box:RCLONE_TEST`). Seed
+`~/box` read-only and verify with
+`box-bisync --resync --resync-mode newer --dry-run` before arming; see
+[the `nova` install runbook](nixos-nova-install.md).
+
 ## Change batching
 
 `rclone-box-org-watch.service` watches `~/org` recursively for closed writes,

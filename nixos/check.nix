@@ -1,0 +1,124 @@
+# Contract checks for NixOS host configurations.
+#
+# `nix flake check` already evaluates `nixosConfigurations.*.config.system.build.toplevel`;
+# this check asserts host/installer contracts directly without re-evaluating
+# `build.vm` or `build.isoImage` on every local check (CI evaluates both).
+{
+  homes,
+  lib,
+  nixosConfigurations,
+  pkgs,
+}: let
+  mkCheck = import ../lib/mkCheck.nix {inherit pkgs;};
+  nova = nixosConfigurations.nova;
+  cfg = nova.config;
+  installerCfg = nixosConfigurations.nova-installer.config;
+  hmProfileKey = "schan@${cfg.networking.hostName}";
+  hasHmProfile = builtins.hasAttr hmProfileKey homes;
+  novaHome =
+    if hasHmProfile
+    then homes.${hmProfileKey}.config
+    else null;
+  hasPkg = name: list: lib.any (p: (p.pname or (lib.getName p)) == name) list;
+  mirroredPaths = map (entry: entry.path) cfg.boot.loader.grub.mirroredBoots;
+  bootHasNofail = lib.elem "nofail" (cfg.fileSystems."/boot".options or []);
+  fallbackHasNofail = lib.elem "nofail" (cfg.fileSystems."/boot-fallback".options or []);
+  degradedCfg = cfg.specialisation.degraded.configuration;
+  degradedRootOpts = degradedCfg.fileSystems."/".options or [];
+  hasUnlockService = builtins.hasAttr "unlock-bcachefs--" (cfg.boot.initrd.systemd.services or {});
+  fcitxAddons = cfg.i18n.inputMethod.fcitx5.addons or [];
+  hasFcitxRime = hasPkg "fcitx5-rime" fcitxAddons;
+  hasChineseAddons = hasPkg "fcitx5-chinese-addons" fcitxAddons;
+  schanGroups = cfg.users.users.schan.extraGroups or [];
+  requiredGroups = [
+    "dialout"
+    "kvm"
+    "libvirtd"
+    "networkmanager"
+    "wheel"
+  ];
+  missingGroups = lib.filter (g: !(lib.elem g schanGroups)) requiredGroups;
+  # Verify the install runbook formats the exact root UUID and ESP labels that
+  # hardware.nix mounts, derived from cfg.fileSystems rather than duplicated.
+  runbookText = builtins.readFile ../docs/nixos-nova-install.md;
+  rootUuid = lib.removePrefix "UUID=" cfg.fileSystems."/".device;
+  esp0Label = lib.removePrefix "/dev/disk/by-label/" cfg.fileSystems."/boot".device;
+  esp1Label = lib.removePrefix "/dev/disk/by-label/" cfg.fileSystems."/boot-fallback".device;
+  espGuardText = cfg.system.preSwitchChecks.mirroredEspMounted or "";
+  degradedEspGuard = degradedCfg.system.preSwitchChecks.mirroredEspMounted or "";
+  buildDirSetting = cfg.nix.settings.build-dir or null;
+  resolvedMdns = (cfg.services.resolved.settings.Resolve or {}).MulticastDNS or null;
+  problems =
+    lib.optional (lib.attrNames nixosConfigurations != ["nova" "nova-installer"])
+    "nixosConfigurations changed (${lib.concatStringsSep ", " (lib.attrNames nixosConfigurations)}) — update nixos/check.nix"
+    ++ lib.optional (!hasHmProfile)
+    "nova: missing matching Home Manager profile homeConfigurations.\"${hmProfileKey}\""
+    ++ lib.optional (cfg.users.users.schan.uid != 1000)
+    "nova: users.users.schan.uid must remain 1000 to match Kinoite migration ownership"
+    ++ lib.optional ((cfg.users.users.schan.initialPassword or null) != null)
+    "nova: production schan user must not carry an initialPassword"
+    ++ lib.optional (lib.elem "@wheel" (cfg.nix.settings.trusted-users or []))
+    "nova: nix.settings.trusted-users must not grant @wheel blanket daemon root trust"
+    ++ lib.optional (buildDirSetting == "/var/tmp" || buildDirSetting == "/tmp")
+    "nova: nix.settings.build-dir must not point at world-writable ${toString buildDirSetting}"
+    ++ lib.optional (!(lib.hasPrefix "UUID=" cfg.fileSystems."/".device) || !(lib.hasInfix "--uuid=${rootUuid}" runbookText))
+    "nova: docs/nixos-nova-install.md must format / with hardware.nix's root UUID (${rootUuid})"
+    ++ lib.optional (!(lib.hasInfix "-n ${esp0Label}" runbookText) || !(lib.hasInfix "-n ${esp1Label}" runbookText))
+    "nova: docs/nixos-nova-install.md must label ESPs to match hardware.nix (${esp0Label}, ${esp1Label})"
+    ++ lib.optional (!(cfg.boot.supportedFilesystems.bcachefs or false))
+    "nova: bcachefs must be in boot.supportedFilesystems"
+    ++ lib.optional (!hasUnlockService)
+    "nova: initrd must generate unlock-bcachefs-- service for encrypted root"
+    ++ lib.optional (!(lib.elem "degraded=very" degradedRootOpts))
+    "nova: specialisation.degraded must mount / with degraded=very"
+    ++ lib.optional (mirroredPaths != ["/boot" "/boot-fallback"])
+    "nova: grub.mirroredBoots must target exactly [/boot /boot-fallback], got [${lib.concatStringsSep " " mirroredPaths}]"
+    ++ lib.optional (!cfg.boot.loader.grub.efiInstallAsRemovable || cfg.boot.loader.grub.configurationLimit > 12)
+    "nova: grub must set efiInstallAsRemovable = true and configurationLimit <= 12 to fit 2 GiB ESPs with dual initrds"
+    ++ lib.optional (!(bootHasNofail && fallbackHasNofail))
+    "nova: both /boot and /boot-fallback must include nofail"
+    ++ lib.optional (!(lib.hasInfix "mountpoint -q" espGuardText) || degradedEspGuard != "")
+    "nova: normal preSwitchChecks must guard mirrored ESP mounts and degraded specialisation must clear it"
+    ++ lib.optional (!(lib.elem "thunderbolt" cfg.boot.initrd.availableKernelModules && lib.elem "nvme" cfg.boot.initrd.availableKernelModules))
+    "nova: initrd availableKernelModules must include nvme and thunderbolt"
+    ++ lib.optional (hasHmProfile && novaHome.dotfiles.profile.hostFcitx && (!cfg.i18n.inputMethod.enable || cfg.i18n.inputMethod.type != "fcitx5" || !cfg.i18n.inputMethod.fcitx5.waylandFrontend || !hasFcitxRime || !hasChineseAddons))
+    "nova: ${hmProfileKey} sets hostFcitx = true, so NixOS must own Fcitx 5 Wayland with fcitx5-rime and fcitx5-chinese-addons"
+    ++ lib.optional (hasHmProfile && novaHome.dotfiles.profile.hasSolaar && !cfg.hardware.logitech.wireless.enable)
+    "nova: ${hmProfileKey} sets hasSolaar = true, so NixOS must enable hardware.logitech.wireless udev rules"
+    ++ lib.optional (cfg.services.avahi.enable && cfg.services.resolved.enable && resolvedMdns != false)
+    "nova: services.resolved must set MulticastDNS = false while Avahi owns mDNS"
+    ++ lib.optional (!(hasPkg "okular" cfg.environment.systemPackages))
+    "nova: environment.systemPackages must include okular (referenced by desktop-apps MIME defaults)"
+    ++ lib.optional (!(hasPkg "plasma-vault" cfg.environment.systemPackages && hasPkg "gocryptfs" cfg.environment.systemPackages))
+    "nova: environment.systemPackages must include gocryptfs alongside plasma-vault"
+    ++ lib.optional (missingGroups != [])
+    "nova: user schan missing required groups: ${lib.concatStringsSep ", " missingGroups}"
+    ++ lib.concatMap (
+      tool:
+        lib.optional (!(hasPkg tool cfg.environment.systemPackages))
+        "nova: environment.systemPackages must include ${tool} for offline degraded-boot recovery"
+    ) ["dosfstools" "gptfdisk" "keyutils" "parted"]
+    ++ lib.optional (!(installerCfg.boot.supportedFilesystems.bcachefs or false))
+    "nova-installer: bcachefs must be in boot.supportedFilesystems"
+    ++ lib.optional (!(hasPkg "bcachefs-tools" installerCfg.environment.systemPackages))
+    "nova-installer: environment.systemPackages must include bcachefs-tools"
+    ++ lib.concatMap (
+      tool:
+        lib.optional (!(hasPkg tool installerCfg.environment.systemPackages))
+        "nova-installer: environment.systemPackages must include ${tool}"
+    ) ["dosfstools" "git" "gptfdisk" "keyutils" "parted"];
+in {
+  nixos-nova = mkCheck {
+    name = "nixos-nova-contracts";
+    script =
+      if problems == []
+      then ''
+        echo 'nixos-nova contracts hold (nova, nova-installer)'
+      ''
+
+      else ''
+        ${lib.concatMapStringsSep "\n" (p: "echo ${lib.escapeShellArg p} >&2") problems}
+        exit 1
+      '';
+  };
+}

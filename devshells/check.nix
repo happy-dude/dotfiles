@@ -33,6 +33,29 @@
   sparseIndex = indexOf "sparse" kernelInputNames;
   smatchIndex = indexOf "smatch" kernelInputNames;
   hasKmod = lib.elem "kmod" kernelInputNames;
+  bindgenLlvmMajor = lib.versions.major pkgs.rust-bindgen-unwrapped.passthru.clang.version;
+  clangBinPkg = lib.findFirst (p: lib.getName p == "kernel-clang-bin") null kernelInputs;
+  kernelLld = lib.findFirst (p: lib.getName p == "lld") null kernelInputs;
+  kernelLlvmPkg = lib.findFirst (p: lib.getName p == "llvm") null kernelInputs;
+  hasDuplicateGcc = lib.elem "gcc-wrapper" kernelInputNames;
+  hasRawClangWrapper = lib.elem "clang-wrapper" kernelInputNames;
+  hasMatchedLlvm =
+    clangBinPkg
+    != null
+    && kernelLld != null
+    && kernelLlvmPkg != null
+    && lib.versions.major kernelLld.version == bindgenLlvmMajor
+    && lib.versions.major kernelLlvmPkg.version == bindgenLlvmMajor;
+  hasRustToolchain =
+    lib.all (name: lib.elem name kernelInputNames) [
+      "cargo"
+      "clippy"
+      "rust-bindgen"
+      "rustc"
+      "rustfmt"
+    ]
+    && (devShells.kernel.RUST_LIB_SRC or "") != "";
+  hasUbootTools = lib.elem (lib.getName pkgs.ubootTools) kernelInputNames;
   shellVirtme = findVirtme kernelInputs;
   shellVirtmeDrv =
     if shellVirtme != null
@@ -75,6 +98,36 @@ in {
         echo "kmod (depmod) missing from devShells.kernel" >&2
         exit 1
       ''}
+      ${lib.optionalString (!hasMatchedLlvm) ''
+        echo "devShells.kernel clang, lld, and llvm must all match rust-bindgen LLVM major (${bindgenLlvmMajor})" >&2
+        exit 1
+      ''}
+      ${lib.optionalString (!hasRustToolchain) ''
+        echo "devShells.kernel missing Rust-for-Linux toolchain or RUST_LIB_SRC" >&2
+        exit 1
+      ''}
+      ${lib.optionalString (!hasUbootTools) ''
+        echo "devShells.kernel missing ubootTools (mkimage)" >&2
+        exit 1
+      ''}
+      ${lib.optionalString hasDuplicateGcc ''
+        echo "devShells.kernel must not list stdenv.cc in packages (breaks hook ordering against cross compilers)" >&2
+        exit 1
+      ''}
+      ${lib.optionalString hasRawClangWrapper ''
+        echo "devShells.kernel must expose clang via kernel-clang-bin without its cc-wrapper setup-hook" >&2
+        exit 1
+      ''}
+      ${lib.optionalString (clangBinPkg != null) ''
+        test ! -e ${clangBinPkg}/nix-support/setup-hook
+        test ! -e ${clangBinPkg}/bin/cc
+        test ! -e ${clangBinPkg}/bin/c++
+        test -x ${clangBinPkg}/bin/clang
+        test -x ${clangBinPkg}/bin/clang++
+        ${clangBinPkg}/bin/clang --version | grep -q 'clang version ${bindgenLlvmMajor}\.'
+      ''}
+      test -f ${lib.escapeShellArg "${devShells.kernel.RUST_LIB_SRC}/core/src/lib.rs"}
+
       ${lib.optionalString (sparseIndex == null || smatchIndex == null || sparseIndex > smatchIndex) ''
         echo "devShells.kernel must list sparse before smatch so standalone sparse wins PATH" >&2
         exit 1

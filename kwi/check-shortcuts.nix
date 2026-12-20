@@ -1,7 +1,7 @@
 {
   lib,
   pkgs,
-  kwi,
+  kwis,
   preferences,
 }: let
   mkCheck = import ../lib/mkCheck.nix {inherit pkgs;};
@@ -16,7 +16,7 @@
   '';
   exercise = pkgs.writeShellScript "exercise-kwi-shortcuts" ''
     set -eu
-    ${kwi}/bin/kwi &
+    "$KWI_BIN" &
     gui=$!
     trap 'kill "$gui" 2>/dev/null || true' EXIT
     window() {
@@ -89,11 +89,21 @@ in
     script = ''
       umask 077
       # kwi-preferences leaves each profile's merged files in its output.
-      for profile in ${preferences}/*; do
+      # Skip duplicate Xvfb runs only when both the Kwi binary and merged
+      # kwirc digest match.
+      declare -A seen=()
+      run_case() {
+        local name=$1 kwi_bin=$2 kwirc=$3 key
+        key="$kwi_bin:$(${lib.getExe' pkgs.coreutils "sha256sum"} "$kwirc" | ${lib.getExe' pkgs.coreutils "cut"} -d' ' -f1)"
+        if [[ -n ''${seen[$key]:-} ]]; then
+          return 0
+        fi
+        seen[$key]=1
         cd "$(mktemp -d)"
         mkdir -p home runtime config data cache state empty
-        install -m600 "$profile/config/kwirc" config/kwirc
+        install -m600 "$kwirc" config/kwirc
         env -i HOME="$PWD/home" SHELL=${probeShell} LANG=C.UTF-8 \
+          KWI_BIN="$kwi_bin" \
           PATH=${lib.makeBinPath [pkgs.xdotool pkgs.coreutils]} \
           XDG_RUNTIME_DIR="$PWD/runtime" XDG_CONFIG_HOME="$PWD/config" \
           XDG_DATA_HOME="$PWD/data" XDG_CACHE_HOME="$PWD/cache" XDG_STATE_HOME="$PWD/state" \
@@ -103,6 +113,10 @@ in
           ${lib.getExe' pkgs.coreutils "timeout"} -k 2s 180s ${lib.getExe pkgs.xvfb-run} --auto-display --wait=0 \
             ${lib.getExe' pkgs.dbus "dbus-run-session"} --dbus-daemon=${lib.getExe' pkgs.dbus "dbus-daemon"} \
             --config-file=${pkgs.dbus}/share/dbus-1/session.conf -- ${exercise}
-      done
+      }
+      ${lib.concatStringsSep "\n" (lib.mapAttrsToList (
+          name: kwi: ''run_case ${lib.escapeShellArg name} ${lib.escapeShellArg "${kwi}/bin/kwi"} ${lib.escapeShellArg "${preferences}/${name}/config/kwirc"}''
+        )
+        kwis)}
     '';
   }

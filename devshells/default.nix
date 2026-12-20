@@ -8,6 +8,21 @@
   pkgs,
 }: let
   virtme-ng = import ../virtme-ng/package.nix {inherit inputs pkgs;};
+  # Match LLVM to rust-bindgen's libclang major so Kbuild bindgen and
+  # `make LLVM=1` agree without recompiling rust-bindgen. Symlink only the
+  # clang binaries (no cc-wrapper setup-hook or `cc`/`c++`) so stdenv GCC
+  # stays `$CC`, `$CXX`, and `cc`.
+  bindgenLlvmMajor = pkgs.lib.versions.major pkgs.rust-bindgen-unwrapped.passthru.clang.version;
+
+  kernelLlvm = pkgs."llvmPackages_${bindgenLlvmMajor}";
+  kernelClangBin = pkgs.runCommand "kernel-clang-bin" {} ''
+    mkdir -p "$out/bin"
+    for tool in clang clang++ clang-cpp clang-${bindgenLlvmMajor}; do
+      if [ -e "${kernelLlvm.clang}/bin/$tool" ]; then
+        ln -s "${kernelLlvm.clang}/bin/$tool" "$out/bin/$tool"
+      fi
+    done
+  '';
 in {
   # Linux kernel building, cross-compilation, tracing, and upstream patch flow.
   kernel = pkgs.mkShell {
@@ -22,6 +37,7 @@ in {
       "pic"
       "stackprotector"
     ];
+    RUST_LIB_SRC = "${pkgs.rustPlatform.rustLibSrc}";
     packages = with pkgs; [
       b4
       bc
@@ -29,13 +45,18 @@ in {
       bpf-linker
       bpftools
       bpftrace
+      cargo
       ccache
+      clippy
       coccinelle
       dtc
       elfutils
       flex
       gdb
       gnumake
+      kernelClangBin
+      kernelLlvm.lld
+      kernelLlvm.llvm
       kexec-tools
       kmod
       linux-manual
@@ -49,12 +70,15 @@ in {
       pkgsCross.armv7l-hf-multiplatform.buildPackages.gcc
       qemu
       rust-bindgen
+      rustc
+      rustfmt
       # mkShell builds PATH in list order (unlike home.packages' buildEnv), so
       # standalone sparse must precede smatch to own bin/{cgcc,semind,sparse}.
       sparse
       smatch
       tio
       trace-cmd
+      ubootTools
       virtme-ng
     ];
   };

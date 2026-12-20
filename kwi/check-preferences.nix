@@ -34,6 +34,7 @@
         test "$(get config/kwiterminalrc Appearance TabBarPosition)" = Top
         test "$(get config/kwiterminalrc Appearance ShowPaneHeaders)" = false
         test "$(get config/kwiterminalrc Appearance ColorScheme)" = 'konsole:DotfilesGruvboxDark.colorscheme'
+        test "$(get config/kwiterminalrc Behavior ConfirmMultilinePaste)" = false
         test "$(get config/kwiterminalrc Terminal SilenceSeconds)" = 29
         test "$(get config/kwiterminalrc Presets DefaultPreset)" = ${lib.escapeShellArg "file://${config.xdg.dataHome}/${preset}"}
         test "$(get data/${preset} Launch Command)" = '${lib.getExe pkgs.fish},--login'

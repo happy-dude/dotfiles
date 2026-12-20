@@ -195,7 +195,23 @@ applied_series=$(series_digest "$repo" "$expected_base")
     die "formatter changed the applied series"
   fi
   nix flake check --show-trace --no-update-lock-file
-  nix run --no-update-lock-file .#home-manager -- build --flake ".#$(whoami)" \
+  # Resolve `<user>@<short-host>` -> `<user>` explicitly with
+  # `--no-update-lock-file` (fail closed), since `home-manager --flake .` runs
+  # its lookup `nix eval` without `--no-update-lock-file` and ignores errors.
+  hm_target=$(whoami)
+
+  hm_host=$(hostname -s 2>/dev/null || uname -n 2>/dev/null || true)
+  hm_host=${hm_host%%.*}
+  if [[ -n $hm_host ]]; then
+    hm_candidate="${hm_target}@${hm_host}"
+    hm_has_candidate=$(nix eval --no-update-lock-file .#homeConfigurations \
+      --apply "x: x ? \"$hm_candidate\"") ||
+      die "unable to query homeConfigurations for $hm_candidate"
+    if [[ $hm_has_candidate == true ]]; then
+      hm_target=$hm_candidate
+    fi
+  fi
+  nix run --no-update-lock-file .#home-manager -- build --flake ".#$hm_target" \
     --show-trace --no-out-link --no-update-lock-file
 )
 

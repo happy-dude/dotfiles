@@ -193,4 +193,117 @@ in {
 
     '';
   };
+
+  rclone-box-bisync-disjoint = mkCheck {
+    name = "rclone-box-bisync-disjoint-test";
+    tools = [pkgs.rclone];
+    script = let
+      orgSync = units.services.rclone-box-org-bisync;
+      boxSync = units.services.rclone-box-bisync;
+      boxTimer = units.timers.rclone-box-bisync;
+      boxNeedsOptIn =
+        lib.all (condition: lib.elem condition boxSync.Unit.ConditionPathExists) [
+          "config/rclone/rclone.conf"
+          "state/rclone/box-bisync/box-bisync-ready"
+          "%h/box"
+        ];
+      boxUsesRecurringSchedule =
+        (boxTimer.Timer.OnCalendar or "")
+        == "hourly"
+        && (boxTimer.Timer.Persistent or false)
+        && !(boxTimer.Timer ? OnUnitActiveSec);
+    in ''
+      ${lib.optionalString (!boxNeedsOptIn) ''
+        echo 'rclone-box-bisync must gate on rclone.conf, box-bisync-ready, and %h/box.' >&2
+        exit 1
+      ''}
+      ${lib.optionalString (boxSync.Service.TimeoutStartSec != "infinity") ''
+        echo 'rclone-box-bisync must set TimeoutStartSec=infinity for large trees.' >&2
+        exit 1
+      ''}
+      ${lib.optionalString (!boxUsesRecurringSchedule) ''
+        echo 'rclone-box-bisync.timer must use a calendar schedule independent of prior service starts.' >&2
+        exit 1
+      ''}
+      export HOME="$PWD/home"
+      mkdir -p home/box/org home/box/docs remote/org remote/docs config/rclone
+      ln -s "$PWD/home/box/org" home/org
+      config=config/rclone/rclone.conf
+      printf '[box]\ntype = alias\nremote = %s\n' "$PWD/remote" >"$config"
+      org_filter=config/rclone/org-bisync.filter
+      box_filter=config/rclone/box-bisync.filter
+      install -m600 ${./org-bisync.filter} "$org_filter"
+      install -m600 ${./box-bisync.filter} "$box_filter"
+      touch home/box/RCLONE_TEST remote/RCLONE_TEST \
+        home/box/org/RCLONE_TEST remote/org/RCLONE_TEST
+      printf 'v1\n' > home/box/org/inbox.org
+      printf 'initial\n' > home/box/docs/shared.txt
+      box_bin=${lib.head (lib.splitString " " boxSync.Service.ExecStart)}
+      org_cmd=( ${orgSync.Service.ExecStart} )
+      box_cmd=( ${boxSync.Service.ExecStart} )
+
+      # Initial resync via the shared wrapper with --verbose confirms no
+      # --log-level / -v conflict for manual bootstrap invocations.
+      "''${org_cmd[@]}" --resync
+      "$box_bin" --resync --dry-run --verbose
+      "$box_bin" --resync --verbose
+      cmp home/box/org/inbox.org remote/org/inbox.org
+      cmp home/box/docs/shared.txt remote/docs/shared.txt
+
+      # With divergent local and remote edits under /org/ (including mixed-case
+      # Org/ORG paths on case-insensitive Box) and a new file outside /org/,
+      # running only box_cmd must sync the outside file while leaving all /org/
+      # variants untouched.
+      mkdir -p home/box/Org remote/ORG
+      printf 'v2-local\n' > home/org/inbox.org
+      printf 'mixed-case-local\n' > home/box/Org/case-local.txt
+      printf 'remote-only-org\n' > remote/org/remote-only.org
+      printf 'upper-case-remote\n' > remote/ORG/case-remote.txt
+      printf 'outside-before-org\n' > home/box/docs/outside.txt
+      "''${box_cmd[@]}"
+      cmp home/box/docs/outside.txt remote/docs/outside.txt
+      grep -qx 'v2-local' home/box/org/inbox.org
+      grep -qx 'v1' remote/org/inbox.org
+      test ! -e home/box/org/remote-only.org
+      test ! -e home/box/ORG/case-remote.txt
+      test ! -e remote/Org/case-local.txt
+      test -z "$(find home/box/org remote/org -name '*.conflict*')"
+      # Now org_cmd propagates both /org/ changes cleanly via the ~/org symlink.
+      "''${org_cmd[@]}"
+      cmp home/box/org/inbox.org remote/org/inbox.org
+      cmp home/box/org/remote-only.org remote/org/remote-only.org
+
+      # Two-way propagation on ~/box outside /org/ while excluding editor
+      # lockfiles (`.#*`) and backup files (`*~`).
+      printf 'from-local\n' > home/box/docs/local.txt
+      printf 'lock\n' > home/box/docs/.#local.txt
+      printf 'backup\n' > home/box/docs/local.txt~
+      printf 'from-remote\n' > remote/docs/remote.txt
+      "''${box_cmd[@]}"
+      cmp home/box/docs/local.txt remote/docs/local.txt
+      cmp home/box/docs/remote.txt remote/docs/remote.txt
+      test ! -e remote/docs/.#local.txt
+      test ! -e remote/docs/local.txt~
+
+
+      # Concurrent edits keep the newer file at the real name and preserve the
+      # older copy as *.conflict1.
+      printf 'older-local\n' > home/box/docs/shared.txt
+      touch -d '2026-01-01 00:00:00 UTC' home/box/docs/shared.txt
+      printf 'newer-remote\n' > remote/docs/shared.txt
+      touch -d '2026-01-02 00:00:00 UTC' remote/docs/shared.txt
+      "''${box_cmd[@]}"
+      grep -qx 'newer-remote' home/box/docs/shared.txt
+      grep -qx 'older-local' home/box/docs/shared.txt.conflict1
+
+      # Missing access-check sentinel aborts box_cmd without propagating deletes.
+      mv remote/RCLONE_TEST saved-box-sentinel
+      rm home/box/docs/local.txt
+      if "''${box_cmd[@]}"; then
+        echo 'Missing RCLONE_TEST did not stop rclone-box-bisync.' >&2
+        exit 1
+      fi
+      test -f remote/docs/local.txt
+    '';
+  };
 }

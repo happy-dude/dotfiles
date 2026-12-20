@@ -214,7 +214,7 @@ that cannot be determined, gets a fresh commit. The corresponding skip flags are
 output after `--verbose` (section banners always print), and an optional
 positional path selects the repository. `apply --skip-home-manager` is rejected
 because `check` already covers it. `HOME_MANAGER_FLAKE` defaults to
-`.#$(whoami)`.
+`.#<user>@<short-host>` when exported, else `.#<user>`.
 
 The script refuses to update dirty submodules unless `--autostash-submodules` is
 passed, and it does **not** auto-pop stashes afterward. The auto-stash scan

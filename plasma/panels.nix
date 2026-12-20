@@ -1,7 +1,7 @@
 # schan's panel, applied where the profile sets managePlasmaPanels.
 # plasma-manager rebuilds plasma-org.kde.plasma.desktop-appletsrc whenever
 # this changes, discarding panel edits made in the session.
-[
+{hasFlatpak}: [
   {
     location = "bottom";
     floating = true;
@@ -33,7 +33,11 @@
             "preferred://filemanager"
             "applications:org.kde.kwi.desktop"
             "applications:firefox-nightly.desktop"
-            "applications:org.mozilla.thunderbird.desktop"
+            (
+              if hasFlatpak
+              then "applications:org.mozilla.thunderbird.desktop"
+              else "applications:thunderbird.desktop"
+            )
           ];
           behavior.showTasks.onlyInCurrentDesktop = false;
           settings.General.wheelEnabled = "TaskOnly";

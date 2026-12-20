@@ -32,6 +32,7 @@ in {
         AutoHideTabBar = false;
         ShowPaneHeaders = false;
       };
+      Behavior.ConfirmMultilinePaste = false;
       # Kwi selects presets by file URL, not by their display name. The URL
       # must equal the one Kwi derives from the preset's absolute path under
       # its data directory; any other spelling falls back to System Shell.

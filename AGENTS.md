@@ -41,10 +41,12 @@ the document that covers it:
 - `docs/software-design.md`: design, testing, and comment guidance.
 - `docs/emacs-org-protocol.md` and `docs/rclone-box-org.md`: setup, validation,
   and recovery for Org capture and the Box synchronization.
+- `docs/nixos-nova-install.md`: NixOS 26.11 (`nova`) install, migration, and
+  recovery runbook.
 - `docs/fedora-kinoite-determinate-nix.md`,
   `docs/fedora-kinoite-upgrade-rollback.md`, and
-  `docs/fedora-kinoite-migration-history.md`: the Kinoite host bootstrap, its
-  upgrade and rollback checklist, and the dated deployment record.
+  `docs/fedora-kinoite-migration-history.md`: Kinoite bootstrap, upgrade, and
+  migration docs.
 
 ## Working conventions
 
@@ -393,12 +395,11 @@ the document that covers it:
   `python3Packages.*` items. Bare entries only place the library in the Nix
   store; the wrapper is what makes it importable by the `python3` on `PATH`.
   After changing it, verify with a fresh shell: `python3 -c "import <module>"`.
-- Package ownership follows four tiers: retain the tested base image; use
-  rpm-ostree only for host integration such as input methods and udev rules, and
-  for applications that ship only as an RPM, such as Firefox Nightly; use user
-  Flatpak for ordinary desktop applications; use Nix/Home Manager for the
-  remaining user tools and packages. Do not enable `nix-flatpak` on `stachan`
-  unless its host Flatpak/AppArmor boundary is deliberately redesigned.
+- Package ownership: on Kinoite (`schan`), keep the base image, use rpm-ostree
+  only for host integration and RPM-only apps (Firefox Nightly), user Flatpak
+  for desktop apps, and Nix/HM for the rest. On NixOS (`nova`), NixOS owns
+  system/root integration (`nixos/`) and HM (`desktop-apps/`) owns native user
+  apps without Flatpak. Never enable `nix-flatpak` on `stachan`.
 - For GUI/GL apps on generic (non-NixOS) Linux, wrap them with
   `config.lib.nixGL.wrap pkgs.<app>` — see `mesa-demos`, `solaar`, and
   `programs.ghostty.package`. Keep wrapper graphics variables inside the wrapped
@@ -435,17 +436,18 @@ the document that covers it:
 ```bash
 nix fmt .
 nix flake check --show-trace --no-update-lock-file
-home-manager build --flake .#$(whoami) --show-trace --no-out-link --no-update-lock-file
+home-manager build --flake . --show-trace --no-out-link --no-update-lock-file
 ```
 
 `nix fmt .` is the repository-wide style-fix pass for supported, non-submodule
-files and atomically sorts a tracked `.gitmodules` when present. Strict
-validation keeps `flake.lock` unchanged and builds the selected activation
-package before any activation. A live switch mutates the active profile; run it
-only after explicit confirmation:
+files and atomically sorts a tracked `.gitmodules` when present. Passing
+`--flake .` lets Home Manager resolve `<user>@<short-host>` (such as
+`schan@nova`) before `<user>`. Strict validation keeps `flake.lock` unchanged
+and builds the selected activation package before any activation. A live switch
+mutates the active profile; run it only after explicit confirmation:
 
 ```bash
-home-manager switch --flake .#$(whoami) --show-trace --no-update-lock-file
+home-manager switch --flake . --show-trace --no-update-lock-file
 ```
 
 For ad hoc local `builtins.getFlake` evaluation, use an explicit `git+file://`
@@ -459,7 +461,7 @@ fixture. This repository has three validation layers that fail independently:
 evaluating a profile, building the check derivations, and running the shell
 suites. Passing one implies nothing about the others, because each
 `<owner>/check.nix` imports module internals directly, so a changed function
-signature can evaluate both profiles and still break the checks; and the suites
+signature can evaluate every profile and still break the checks; and the suites
 run against a read-only store path with an empty home under Nix, where a direct
 run has neither.
 
@@ -481,9 +483,7 @@ repository.
 (treefmt, Ruff, ShellCheck and `scripts/test_*.sh`, Fish and Zsh syntax, GitHub
 Actions and Dependabot, profile invariants, the rainbow-delimiter palette, and
 gitleaks) with each module's focused `<owner>/check.nix` (run `nix flake show`
-for the current check names). CI runs `nix flake check` and evaluates both Home
-Manager configurations on pushes to `main` and on pull requests; the profile
-names are listed in `ci.yml` explicitly, so a new profile must be added there as
-well. Full builds of both configurations run weekly on a schedule and are opt-in
-through the `workflow_dispatch` `build_homes` input because builds are
-substantially more expensive than evaluation.
+for the current check names). CI runs `nix flake check` and evaluates all Home
+Manager and NixOS configurations listed in `ci.yml` on pushes to `main` and on
+PRs (add new profiles/hosts there too). Full Home Manager builds run weekly and
+via `workflow_dispatch` (`build_homes`).

@@ -21,7 +21,10 @@
     else throw "expected one Kwi package in ${home.config.home.username}'s home.packages";
   kwiFor = set: shared set "the installed Kwi package" installedKwi;
   launchKwi = kwiFor genericLinuxHomes;
-  plasmaKwi = kwiFor plasmaHomes;
+  # Pair each Plasma profile's merged kwirc with its own Kwi binary so both
+  # generic-Linux and NixOS builds are launched; check-shortcuts deduplicates
+  # identical (binary, kwirc) pairs at runtime.
+  plasmaKwis = lib.mapAttrs (_: installedKwi) plasmaHomes;
   completionKwis = lib.unique (map installedKwi (lib.attrValues homes));
   fishCompletion = shared homes "Kwi’s Fish completion" (home: home.config.xdg.configFile."fish/completions/kwi.fish".source);
   mesa =
@@ -104,6 +107,6 @@ in
     kwi-preferences = preferences;
     kwi-shortcuts = import ./check-shortcuts.nix {
       inherit lib pkgs preferences;
-      kwi = plasmaKwi;
+      kwis = plasmaKwis;
     };
   }

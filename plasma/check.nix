@@ -14,14 +14,43 @@
     okularFiles = [".config/okularpartrc"] ++ lib.optional hasOkular flatpakPath;
     files =
       {
+        ".config/arkrc" = configFile.arkrc;
         ".config/kcminputrc" = configFile.kcminputrc;
+        ".config/kdeglobals" = configFile.kdeglobals;
         ".config/okularpartrc" = configFile.okularpartrc;
       }
       // lib.optionalAttrs hasOkular {${flatpakPath} = file.${flatpakPath};};
+    # Independent per-profile expectations (do not mirror module conditionals).
+    expectedByProfile = {
+      schan = {
+        inputMethod = "/usr/share/applications/fcitx5-wayland-launcher.desktop";
+        expectPanels = false;
+      };
+      "schan@nova" = {
+        inputMethod = "/run/current-system/sw/share/applications/fcitx5-wayland-launcher.desktop";
+        expectPanels = true;
+        thunderbird = "applications:thunderbird.desktop";
+      };
+    };
+    expected = expectedByProfile.${name} or (throw "plasma/check.nix: add expectations for ${name}");
+    inherit (config.programs.plasma) panels;
+    iconTasksWidget =
+      lib.findFirst
+      (w: (w.name or null) == "org.kde.plasma.icontasks")
+      (throw "plasma/check.nix: ${name} panel missing org.kde.plasma.icontasks")
+      (builtins.head panels).widgets;
+    accentScript = config.programs.plasma.startup.startupScript."accent_color";
     inherit (import "${self.inputs.plasma-manager}/lib/writeconfig.nix" {inherit config pkgs;}) writeConfig;
   in
     assert !overrideConfig;
-    assert builtins.hasAttr flatpakPath file == hasOkular; ''
+    assert builtins.hasAttr flatpakPath file == hasOkular;
+    assert configFile.kwinrc.Wayland.InputMethod.value == expected.inputMethod;
+    assert (panels != []) == expected.expectPanels;
+    assert (!expected.expectPanels) || lib.elem expected.thunderbird iconTasksWidget.config.General.launchers;
+    assert accentScript.priority == 2;
+    assert accentScript.runAlways == true;
+    assert lib.hasInfix "#f86c00" accentScript.text;
+    assert (config.programs.plasma.shortcuts.plasmashell."clipboard_action" or null) == "Meta+Ctrl+X"; ''
       (
         mkdir -p ${lib.escapeShellArg name}/.config
         cd ${lib.escapeShellArg name}
@@ -54,8 +83,14 @@
         test "$(input_key 1133 16507 'Logitech MX Vertical' LeftHanded)" = true
         test "$(input_key 1133 16507 'Logitech MX Vertical' ScrollFactor)" = 2
         test "$(input_key 1452 613 'Apple Inc. Magic Trackpad' TapToClick)" = false
+        test "$(kreadconfig6 --file "$PWD/.config/arkrc" --group General --key LockSidebar)" = true
+        test "$(kreadconfig6 --file "$PWD/.config/arkrc" --group General --key ShowSidebar)" = true
+        test "$(kreadconfig6 --file "$PWD/.config/arkrc" --group MainWindow --key StatusBar)" = Disabled
+        test "$(kreadconfig6 --file "$PWD/.config/kdeglobals" --group General --key UseSystemBell)" = true
+        test "$(kreadconfig6 --file "$PWD/.config/kdeglobals" --group KScreen --key XwaylandClientsScale)" = false
         for file in ${lib.escapeShellArgs okularFiles}; do
           okular_key() { kreadconfig6 --file "$PWD/$file" --group "$1" --key "$2"; }
+          test "$(okular_key 'Core Performance' MemoryLevel)" = Greedy
           test "$(okular_key 'Core Performance' TextHinting)" = Enabled
           test "$(okular_key 'Main View' ShowLeftPanel)" = false
           test "$(okular_key PageView MouseMode)" = TextSelect
@@ -64,10 +99,18 @@
         done
       )
     '';
-in {
-  plasma-writable-settings = mkCheck {
-    name = "plasma-writable-settings";
-    tools = [pkgs.kdePackages.kconfig];
-    script = lib.concatStringsSep "\n" (lib.mapAttrsToList check profiles);
-  };
-}
+  # Exercise both branches of panels.nix directly outside the per-profile loop.
+  rawPanelLaunchers = hasFlatpak:
+    (lib.findFirst
+      (w: w ? iconTasks)
+      (throw "plasma/check.nix: panels.nix missing iconTasks widget")
+      (builtins.head (import ./panels.nix {inherit hasFlatpak;})).widgets).iconTasks.launchers;
+in
+  assert lib.elem "applications:org.mozilla.thunderbird.desktop" (rawPanelLaunchers true);
+  assert lib.elem "applications:thunderbird.desktop" (rawPanelLaunchers false); {
+    plasma-writable-settings = mkCheck {
+      name = "plasma-writable-settings";
+      tools = [pkgs.kdePackages.kconfig];
+      script = lib.concatStringsSep "\n" (lib.mapAttrsToList check profiles);
+    };
+  }
