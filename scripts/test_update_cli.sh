@@ -46,4 +46,57 @@ assert_rejects 'apply without activation' \
   'apply mode cannot be combined with --skip-home-manager' \
   apply --skip-home-manager
 
+# Profile selection must prefer `<user>@<short-host>` when exported by the
+# flake, fall back to `<user>`, and honor an explicit HOME_MANAGER_FLAKE.
+(
+  # shellcheck source-path=SCRIPTDIR
+  # shellcheck source=update.sh
+  source "$SCRIPT_DIR/update.sh"
+  fake_bin="$TMPDIR_TEST/profile-bin"
+  mkdir -p "$fake_bin"
+  printf '#!%s\nprintf "schan\\n"\n' "$(command -v bash)" >"$fake_bin/whoami"
+  printf '#!%s\nprintf "nova\\n"\n' "$(command -v bash)" >"$fake_bin/hostname"
+  printf '#!%s\ncase "$*" in *'\''"schan@nova"'\''*) printf "true\\n" ;; *) printf "false\\n" ;; esac\n' \
+    "$(command -v bash)" >"$fake_bin/nix"
+  chmod 0755 "$fake_bin/whoami" "$fake_bin/hostname" "$fake_bin/nix"
+  PATH="$fake_bin:$PATH"
+  unset HOME_MANAGER_FLAKE
+  RESOLVED_HOME_MANAGER_FLAKE=""
+  resolve_home_manager_flake
+  test "$RESOLVED_HOME_MANAGER_FLAKE" = '.#schan@nova'
+  # Subsequent calls reuse the cached result without invoking nix again.
+  printf '#!%s\nexit 99\n' "$(command -v bash)" >"$fake_bin/nix"
+  chmod 0755 "$fake_bin/nix"
+  resolve_home_manager_flake
+  test "$RESOLVED_HOME_MANAGER_FLAKE" = '.#schan@nova'
+
+  printf '#!%s\ncase "$*" in *'\''"schan@nova"'\''*) printf "true\\n" ;; *) printf "false\\n" ;; esac\n' \
+    "$(command -v bash)" >"$fake_bin/nix"
+  chmod 0755 "$fake_bin/nix"
+  printf '#!%s\nprintf "stachan\\n"\n' "$(command -v bash)" >"$fake_bin/whoami"
+  RESOLVED_HOME_MANAGER_FLAKE=""
+  resolve_home_manager_flake
+  test "$RESOLVED_HOME_MANAGER_FLAKE" = '.#stachan'
+
+  printf '#!%s\nprintf "schan\\n"\n' "$(command -v bash)" >"$fake_bin/whoami"
+  printf '#!%s\nprintf "worldmind\\n"\n' "$(command -v bash)" >"$fake_bin/hostname"
+  RESOLVED_HOME_MANAGER_FLAKE=""
+  resolve_home_manager_flake
+  test "$RESOLVED_HOME_MANAGER_FLAKE" = '.#schan'
+
+  export HOME_MANAGER_FLAKE='.#custom'
+  resolve_home_manager_flake
+  test "$RESOLVED_HOME_MANAGER_FLAKE" = '.#custom'
+
+  # A failing nix eval must fail closed rather than silently falling back.
+  unset HOME_MANAGER_FLAKE
+  RESOLVED_HOME_MANAGER_FLAKE=""
+  printf '#!%s\nexit 1\n' "$(command -v bash)" >"$fake_bin/nix"
+  chmod 0755 "$fake_bin/nix"
+  if resolve_home_manager_flake >/dev/null 2>&1; then
+    exit 1
+  fi
+
+)
+
 printf 'Updater CLI tests passed.\n'

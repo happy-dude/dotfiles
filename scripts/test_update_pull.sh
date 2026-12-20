@@ -45,7 +45,11 @@ printf 'uncommitted\n' >>"$repo/tracked"
 # and the updater retains every production guard and its supported skip flags.
 printf '#!%s\n' "$(command -v bash)" >"$fake_bin/nix"
 cat >>"$fake_bin/nix" <<'EOF'
-[[ $1 == flake && $2 == check ]] || exit 91
+case $1 in
+eval) printf 'false\n' ;;
+flake) [[ $2 == check ]] || exit 91 ;;
+*) exit 91 ;;
+esac
 EOF
 printf '#!%s\n' "$(command -v bash)" >"$fake_bin/home-manager"
 cat >>"$fake_bin/home-manager" <<'EOF'

@@ -268,8 +268,18 @@ cat >>"$fake_bin/nix" <<'EOF'
 set -euo pipefail
 printf '%s\n' "$1" >>"$PORTABLE_TEST_NIX_LOG"
 case $1 in
-fmt | flake | build | run) ;;
-eval) printf 'first\n' ;;
+fmt | flake | build) ;;
+run)
+  if [[ -n ${PORTABLE_TEST_RUN_LOG:-} ]]; then
+    printf '%s\n' "$*" >>"$PORTABLE_TEST_RUN_LOG"
+  fi
+  ;;
+eval)
+  if [[ ${PORTABLE_TEST_EVAL_FAIL:-0} -eq 1 ]]; then
+    exit 1
+  fi
+  printf '%s\n' "${PORTABLE_TEST_EVAL_RESULT:-first}"
+  ;;
 *) exit 91 ;;
 esac
 EOF
@@ -415,8 +425,29 @@ identities=$(
 [[ $(git -C "$destination" rev-parse refs/remotes/origin/main) == "$trip_base" &&
   $(git -C "$trip_origin" rev-parse main) == "$trip_base" ]] ||
   fail 'round trip: origin/main was removed or the series was pushed'
-[[ $(paste -sd, - <"$nix_log") == fmt,flake,run ]] ||
+[[ $(paste -sd, - <"$nix_log") == fmt,flake,eval,run ]] ||
   fail "round trip: unexpected validation steps: $(paste -sd, - <"$nix_log")"
+
+# Exercise the `<user>@<short-host>` true branch and eval-failure refusal in
+# apply-portable-series.sh on fresh trip destinations.
+host_case=$(make_trip_destination trip-host-case)
+run_log="$TMPDIR_TEST/host-run.log"
+expected_user=$(whoami)
+expected_host=$(hostname -s 2>/dev/null || uname -n 2>/dev/null || true)
+expected_host=${expected_host%%.*}
+PORTABLE_TEST_EVAL_RESULT=true PORTABLE_TEST_RUN_LOG="$run_log" \
+  run_trip_apply "$trip_manifest" "$host_case"
+((trip_status == 0)) || fail "host lookup true branch failed: $trip_log"
+if [[ -n $expected_host ]]; then
+  grep -F -- "--flake .#${expected_user}@${expected_host}" "$run_log" >/dev/null ||
+    fail "host lookup true branch did not pass .#${expected_user}@${expected_host}: $(<"$run_log")"
+fi
+
+eval_fail_case=$(make_trip_destination trip-eval-fail)
+PORTABLE_TEST_EVAL_FAIL=1 run_trip_apply "$trip_manifest" "$eval_fail_case"
+((trip_status != 0)) || fail 'apply-portable-series.sh did not fail closed when nix eval failed'
+[[ $(git -C "$eval_fail_case" rev-parse main) == "$trip_base" ]] ||
+  fail 'apply-portable-series.sh moved main despite failed nix eval'
 
 # The remaining cases stop on the temporary branch: before validation, before
 # main moves, and with the commands that discard what was applied.
