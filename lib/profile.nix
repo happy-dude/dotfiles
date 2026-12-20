@@ -4,6 +4,7 @@
 # flake.nix declares each machine's capability record; this module exposes
 # it through options so other modules do not read the raw record.
 {
+  config,
   lib,
   profile,
   ...
@@ -91,6 +92,14 @@ in {
     home = {
       inherit (profile) username;
       homeDirectory = "/home/${profile.username}";
+      # Refuse activating a generic-Linux profile on NixOS or a NixOS profile
+      # on generic Linux before any file or link changes.
+      activation.checkProfileHostMatch = lib.hm.dag.entryBefore ["checkLinkTargets"] (
+        import ./host-guard.nix {
+          inherit lib;
+          inherit (config.dotfiles.profile) isNixOS;
+        }
+      );
     };
   };
 }

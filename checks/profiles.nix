@@ -49,6 +49,7 @@
       ++ lib.optional (usesCanonicalZedSettings != p.isNixOS)
       "${name}: zedSettingsActivation must deploy canonical unwrapped settings iff dotfiles.profile.isNixOS holds"
     );
+  hostGuard = import ../lib/host-guard.nix;
   problems = lib.concatLists (lib.mapAttrsToList problemsFor allHomes);
 in {
   # TOML parsing cannot tell whether this tealdeer build supports a selected
@@ -73,6 +74,53 @@ in {
     script =
       if problems == []
       then ''
+        # Verify every profile deploys the hardcoded /etc/NIXOS guard (no env
+        # bypass) and exercise both polarities of lib/host-guard.nix.
+        ${lib.concatStringsSep "\n" (lib.mapAttrsToList (
+            name: home: let
+              deployed = home.config.home.activation.checkProfileHostMatch.data;
+              expected = hostGuard {
+                inherit lib;
+                inherit (home.config.dotfiles.profile) isNixOS;
+              };
+            in
+              assert lib.assertMsg (deployed == expected) "${name}: checkProfileHostMatch must match lib/host-guard.nix with literal /etc/NIXOS"; ""
+          )
+          allHomes)}
+        (
+          ${hostGuard {
+          inherit lib;
+          isNixOS = true;
+          marker = "/dev/null";
+        }}
+        )
+        if (
+          ${hostGuard {
+          inherit lib;
+          isNixOS = true;
+          marker = "/nonexistent-dotfiles-marker";
+        }}
+        ) 2>/dev/null; then
+          echo "host-guard.nix allowed isNixOS=true without marker" >&2
+          exit 1
+        fi
+        (
+          ${hostGuard {
+          inherit lib;
+          isNixOS = false;
+          marker = "/nonexistent-dotfiles-marker";
+        }}
+        )
+        if (
+          ${hostGuard {
+          inherit lib;
+          isNixOS = false;
+          marker = "/dev/null";
+        }}
+        ) 2>/dev/null; then
+          echo "host-guard.nix allowed isNixOS=false with marker present" >&2
+          exit 1
+        fi
         echo 'profile invariants hold for: ${lib.concatStringsSep ", " (lib.attrNames allHomes)}'
       ''
       else ''
