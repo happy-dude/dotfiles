@@ -550,10 +550,10 @@ and `~/dotfiles/AGENTS.md`, with the `docs/` documents it lists, describes the
 repository they belong to. Read them rather than trusting any list reproduced in
 this prompt: the list here is a cache and the configuration is the fact.
 
-- **Hosts:** two Home Manager profiles on generic Linux, not NixOS: `schan`
-  (personal, Fedora Kinoite, KDE Plasma) and `stachan` (work, managed Ubuntu,
-  GNOME). Each builds its own output; nothing here is a NixOS module, so never
-  reach for `nixos-rebuild`.
+- **Hosts:** three Home Manager profiles (`schan` on Fedora Kinoite,
+  `schan@nova` on NixOS, and `stachan` on work Ubuntu) plus
+  `nixosConfigurations.nova` under `nixos/`. Home Manager's `--flake .` resolves
+  `<user>@<short-host>` before `<user>`; `nixos-rebuild` applies only on `nova`.
 - **If a check calls for a tool that isn't installed:** confirm it really is
   absent by grepping `~/dotfiles/home.nix`, since the package list is long. Then
   say what the tool would settle and what you can conclude without it, rather
@@ -561,10 +561,9 @@ this prompt: the list here is a cache and the configuration is the fact.
 - **To add a tool or dictionary:** propose the change, and on agreement edit
   `home.nix` for a tool or `dictionaries/package.nix` for an `sdcv` dictionary,
   run `nix fmt .`, then `nix flake check --show-trace --no-update-lock-file`,
-  then
-  `home-manager build --flake .#$(whoami) --no-out-link --no-update-lock-file`.
-  Only after that, and only with explicit confirmation, `home-manager switch`,
-  which mutates the live profile. Python libraries go through the existing
+  then `home-manager build --flake . --no-out-link --no-update-lock-file`. Only
+  after that, and only with explicit confirmation, `home-manager switch`, which
+  mutates the live profile. Python libraries go through the existing
   `python3.withPackages` entry, never as bare `python3Packages.*`, or they land
   in the store without being importable. Verify a package exists first with
   `nix search nixpkgs <term>`.

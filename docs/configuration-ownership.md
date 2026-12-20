@@ -113,8 +113,22 @@ and installs StyLua's config under `~/.config/stylua`.
   or reload config (`,`). Clear Scrollback is a different action. The Alt/Super
   text bindings and SSH terminfo and environment setup stay in Ghostty.
 
+- **`desktop-apps/`** owns native user-space desktop apps on NixOS profiles
+  without Flatpak (`isNixOS && !hasFlatpak`, i.e. `schan@nova`), including
+  `firefox`, `firefox-nightly-bin`, `thunderbird`, `ungoogled-chromium`,
+  `zoom-us`, `qview`, `vlc`, `libreoffice-qt`, `transmission_4-qt`, `audacity`,
+  and `oscar`. Its `registerNativeDesktopMimeDefaults` activation hook sets
+  default handlers via `xdg-mime` so `~/.config/mimeapps.list` stays a writable
+  regular file shared with KDE System Settings and `emacs/default.nix`'s
+  `registerOrgProtocol`; declared MIME types are reasserted on every switch.
+- **`nixos/`** owns NixOS 26.11 host configurations (`nixos/hosts/nova/` for the
+  host and `nova-installer` live ISO) and shared system modules under
+  `nixos/modules/` (`fedora-defaults.nix`, `desktop-plasma.nix`,
+  `apps-system.nix`), pinned separately via `nixpkgs-nixos`.
+  `lib/host-guard.nix` and `lib/profile.nix` enforce `isNixOS` against
+  `/etc/NIXOS` before link changes.
 - **`zed/`** is a Home Manager module that installs `pkgs.zed-editor`
-  (`zeditor`) on both profiles — wrapped with `config.lib.nixGL.wrap` and a
+  (`zeditor`) on every profile — wrapped with `config.lib.nixGL.wrap` and a
   Zed-local `nixVulkanIntel` launcher on generic Linux (leaving global `nixGL`
   Vulkan disabled), and unwrapped without child-environment scrubbing when
   `isNixOS = true`. On generic Linux, the wrapped package build rewrites its
@@ -130,7 +144,7 @@ and installs StyLua's config under `~/.config/stylua`.
   cleanup. Do **not** add another settings representation. One local
   materializer atomically merges declared keys into the native writable settings
   file at `${config.xdg.configHome}/zed/settings.json` (normally
-  `~/.config/zed/settings.json`) on both profiles, preserving runtime-only keys
+  `~/.config/zed/settings.json`) on every profile, preserving runtime-only keys
   and refusing malformed files or symlinks. It writes strict JSON, so comments
   and trailing commas do not survive. Activation runs through
   `zedSettingsActivation` and honors Home Manager's dry-run command.
@@ -242,20 +256,23 @@ and installs StyLua's config under `~/.config/stylua`.
   theme, and telemetry checks; `checks/default.nix` imports it. Resolved debug
   output may contain substituted credentials and must not be copied wholesale
   into logs or bug reports.
-- **`rclone/`** installs the pinned rclone client and schedules guarded bisync
-  between `~/org` and `box:org`. A recursive inotify watcher batches local
-  changes five minutes after the first event; a 15-minute timer catches remote
-  and missed changes. The services remain inert until the durable workdir is
-  armed with `~/.local/state/rclone/bisync/org-bisync-ready` and the old marker
-  is absent. Existing users must follow the migration runbook before rearming.
-  Its filter keeps legacy and derived Org Roam databases, Home Manager links,
-  locks, and editor backups out of Box. bisync reads it through
-  `--filters-file`, which records its hash on each real `--resync` and stops
-  later runs once the filter changes, so a filter edit needs a reviewed manual
-  resync. The matching `RCLONE_TEST` access-check file is a permanent safety
-  sentinel on both sides, not a disposable test artifact. OAuth state in
-  `~/.config/rclone/rclone.conf` is machine-local and must never enter Git or
-  the Nix store. Setup and recovery are documented in `docs/rclone-box-org.md`.
+- **`rclone/`** installs the pinned rclone client, schedules guarded bisync
+  between `~/org` and `box:org`, and also defines an opt-in hourly
+  `rclone-box-bisync` pair plus `box-bisync` wrapper for `~/box` <-> `box:`
+  excluding `/[Oo][Rr][Gg]/` (separate workdir, `box-bisync-ready` marker, and
+  root `RCLONE_TEST` pair). A recursive inotify watcher batches local changes
+  five minutes after the first event; a 15-minute timer catches remote and
+  missed changes. The services remain inert until the durable workdir is armed
+  with `~/.local/state/rclone/bisync/org-bisync-ready` and the old marker is
+  absent. Existing users must follow the migration runbook before rearming. Its
+  filter keeps legacy and derived Org Roam databases, Home Manager links, locks,
+  and editor backups out of Box. bisync reads it through `--filters-file`, which
+  records its hash on each real `--resync` and stops later runs once the filter
+  changes, so a filter edit needs a reviewed manual resync. The matching
+  `RCLONE_TEST` access-check file is a permanent safety sentinel on both sides,
+  not a disposable test artifact. OAuth state in `~/.config/rclone/rclone.conf`
+  is machine-local and must never enter Git or the Nix store. Setup and recovery
+  are documented in `docs/rclone-box-org.md`.
 - **`rime/`** is a native Home Manager module (`rime/default.nix`). Every
   deployed Rime data file has exactly one source: a locked schema input,
   `pkgs.rime-zhwiki`, the generated `lua/reading_tables.lua`, or the tracked
@@ -354,13 +371,14 @@ and installs StyLua's config under `~/.config/stylua`.
   plugin layout, server version, wrapper startup, and generated configuration;
   activation performs no mutable npm work.
 
-The active `kernel.md` and `language.md` prompts understand that this repository
-uses Home Manager on generic Linux, not NixOS. Both direct agents to verify
-packages before installing — `kernel.md` with
+The active `kernel.md` and `language.md` prompts describe the repository's Home
+Manager profiles (`schan` on Fedora Kinoite, `schan@nova` on NixOS, and
+`stachan` on Ubuntu) and `nixosConfigurations.nova`. Both direct agents to
+verify packages before installing — `kernel.md` with
 `nix search`/`nix build --no-link`/`nix-instantiate --eval`, `language.md` with
 `nix search` — and to follow the propose → confirm → edit → `nix fmt .` → locked
-checks/build → `home-manager switch --flake .#$(whoami)` workflow for persistent
-changes. `language.md` also names the exact `home.nix` comment headings
+checks/build → `home-manager switch --flake .` workflow for persistent changes.
+`language.md` also names the exact `home.nix` comment headings
 (`Language agent: translation / dictionary / grammar / OCR / TTS tooling` and
 `Aspell spellcheck-backed word validation for Esperanto/Italian/Polish/Spanish`)
 and the deployed Rime data path (`~/.local/share/fcitx5/rime/`). Update both
