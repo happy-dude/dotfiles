@@ -5,6 +5,9 @@
     # Specify the source of Home Manager and Nixpkgs.
     nixpkgs.url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst";
 
+    # Stable NixOS channel for host OS configurations (separate from unstable HM).
+    nixpkgs-nixos.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.zst";
+
     home-manager = {
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -166,6 +169,7 @@
 
   outputs = {
     nixpkgs,
+    nixpkgs-nixos,
     home-manager,
     ghostty,
     treefmt-nix,
@@ -289,16 +293,31 @@
           ++ lib.optional (profile.desktop == "plasma") ./kwi/preferences.nix;
       };
     homes = lib.mapAttrs (_: mkHome) profiles;
+    nixosConfigurations = {
+      nova = nixpkgs-nixos.lib.nixosSystem {
+        inherit system;
+        modules = [
+          ./nixos/hosts/nova
+        ];
+      };
+      nova-installer = nixpkgs-nixos.lib.nixosSystem {
+        inherit system;
+        modules = [
+          ./nixos/hosts/nova/installer.nix
+        ];
+      };
+    };
     devShells = import ./devshells {inherit inputs pkgs;};
     treefmtConfig = import ./treefmt.nix {
       inherit pkgs self treefmt-nix;
     };
     checksConfig = import ./checks {
-      inherit devShells homes lib pkgs profiles self;
+      inherit devShells homes lib nixosConfigurations pkgs profiles self;
       treefmtChecks = treefmtConfig.checks;
     };
   in {
     homeConfigurations = homes;
+    inherit nixosConfigurations;
     devShells.${system} = devShells;
     # Build against this flake's pkgs instead of home-manager.packages.${system}
     # so nixpkgs is not instantiated a second time. Mirrors home-manager's

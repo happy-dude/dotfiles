@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       build_homes:
-        description: Build both Home Manager configurations
+        description: Build all Home Manager configurations
         required: false
         default: false
         type: boolean
@@ -59,13 +59,19 @@ jobs:
       - name: Run flake checks
         run: nix flake check --show-trace --no-update-lock-file
 
-      - name: Evaluate Home Manager configurations
+      - name: Evaluate Home Manager and NixOS configurations
         run: |
           nix eval --no-update-lock-file --raw '.#homeConfigurations."schan@nova".activationPackage.drvPath'
           printf '\n'
           nix eval --no-update-lock-file --raw .#homeConfigurations.schan.activationPackage.drvPath
           printf '\n'
           nix eval --no-update-lock-file --raw .#homeConfigurations.stachan.activationPackage.drvPath
+          printf '\n'
+          nix eval --no-update-lock-file --raw .#nixosConfigurations.nova.config.system.build.toplevel.drvPath
+          printf '\n'
+          nix eval --no-update-lock-file --raw .#nixosConfigurations.nova.config.system.build.vm.drvPath
+          printf '\n'
+          nix eval --no-update-lock-file --raw .#nixosConfigurations.nova-installer.config.system.build.isoImage.drvPath
           printf '\n'
 
       - name: Build Home Manager configurations

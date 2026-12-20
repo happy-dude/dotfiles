@@ -2,6 +2,7 @@
   devShells,
   homes,
   lib,
+  nixosConfigurations,
   pkgs,
   profiles,
   self,
@@ -41,9 +42,11 @@ in
     (import ../devshells/check.nix {inherit devShells homes lib pkgs;})
     (import ../emacs/check.nix {inherit homes lib pkgs;})
     (import ../ghostty/check.nix {inherit homes lib pkgs;})
+
     (import ../git/check.nix {inherit pkgs;})
     (import ../kwi/check.nix {inherit homes lib pkgs profiles self;})
     (import ../mail/check.nix {inherit homes lib pkgs;})
+    (import ../nixos/check.nix {inherit homes lib nixosConfigurations pkgs;})
     (import ../plasma/check.nix {inherit homes lib pkgs self;})
     (import ../rclone/check.nix {inherit pkgs;})
     (import ../rime/check.nix {inherit lib pkgs;})
