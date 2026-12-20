@@ -17,9 +17,9 @@
 ###     2. Sync / init / update configured git submodules, if any
 ###     3. Run `nix fmt .`
 ###     4. Run `nix flake update` and summarize flake input changes
-###     5. Validate the flake, build the Home Manager configuration, and commit the refreshed lock
-###     6. Optionally run `home-manager switch`
-###     7. Report the generation closure changes and repository shortlog
+###     5. Validate the flake, build the Home Manager configuration, and preview planned closure changes
+###     6. Commit the refreshed lock and optionally run `home-manager switch`
+###     7. Report the generation changelog and repository shortlog
 ###
 ### Usage:
 ###     ./scripts/update.sh [check|apply|update] [options] [directory]
@@ -83,6 +83,99 @@ UPDATE_START_GIT_HEAD=""
 # passing `--flake .` because `home-manager` runs its lookup `nix eval` without
 # `--no-update-lock-file` and silently falls back on eval errors.
 RESOLVED_HOME_MANAGER_FLAKE=""
+
+# Build-preview state shared across validation and post-activation reporting:
+# - HOME_MANAGER_BUILD_DIR holds the temporary `result` GC-root symlink created
+#   by `run_home_manager_build` (Home Manager 27.05-pre `doBuild` has no
+#   `--out-link` flag). `main` installs an EXIT trap calling `cleanup_build_dir`;
+#   callers that source this file and invoke `run_home_manager_build` directly
+#   own calling `cleanup_build_dir`.
+# - BUILT_HOME_MANAGER_GENERATION is the resolved store path of that `result`.
+# - PREVIEWED_HOME_MANAGER_{BEFORE,GENERATION} are populated by
+#   `print_closure_preview` only after `nix store diff-closures` succeeds, and
+#   read by `print_generation_changelog` to avoid repeating an identical diff.
+BUILT_HOME_MANAGER_GENERATION=""
+HOME_MANAGER_BUILD_DIR=""
+PREVIEWED_HOME_MANAGER_BEFORE=""
+PREVIEWED_HOME_MANAGER_GENERATION=""
+
+cleanup_build_dir() {
+  if [ -n "$HOME_MANAGER_BUILD_DIR" ] && [ -d "$HOME_MANAGER_BUILD_DIR" ]; then
+    rm -rf -- "$HOME_MANAGER_BUILD_DIR"
+  fi
+  HOME_MANAGER_BUILD_DIR=""
+}
+
+# Translate relative local flake paths so `home-manager build` can run inside a
+# temporary directory without dropping `./result` in the checkout. Safe under
+# the Nix CLI because an absolute path to a Git checkout still resolves as a
+# `git+file` source (unlike `builtins.getFlake`). Checkout paths containing `#`
+# or `?` are not supported here. Can be retired once `home-manager build` adds
+# an `--out-link` option.
+resolve_flake_uri_from_dir() {
+  local uri="$1"
+  local base_dir="$2"
+  local rest="$uri"
+  local flake_frag=""
+  local flake_query=""
+  local scheme=""
+
+  case "$rest" in
+  *#*)
+    flake_frag="#${rest#*#}"
+    rest="${rest%%#*}"
+    ;;
+  esac
+
+  case "$rest" in
+  *\?*)
+    flake_query="?${rest#*\?}"
+    rest="${rest%%\?*}"
+    ;;
+  esac
+
+  case "$rest" in
+  path:*)
+    scheme="path:"
+    rest="${rest#path:}"
+    ;;
+  esac
+
+  if [ -n "$scheme" ]; then
+    case "$rest" in
+    /*)
+      printf '%s%s%s%s\n' "$scheme" "$rest" "$flake_query" "$flake_frag"
+      ;;
+    .)
+      printf '%s%s%s%s\n' "$scheme" "$base_dir" "$flake_query" "$flake_frag"
+      ;;
+    ./*)
+      printf '%s%s/%s%s%s\n' \
+        "$scheme" "$base_dir" "${rest#./}" "$flake_query" "$flake_frag"
+      ;;
+    *)
+      printf '%s%s/%s%s%s\n' \
+        "$scheme" "$base_dir" "$rest" "$flake_query" "$flake_frag"
+      ;;
+    esac
+    return 0
+  fi
+
+  case "$rest" in
+  .)
+    printf '%s%s%s\n' "$base_dir" "$flake_query" "$flake_frag"
+    ;;
+  ./*)
+    printf '%s/%s%s%s\n' "$base_dir" "${rest#./}" "$flake_query" "$flake_frag"
+    ;;
+  .. | ../*)
+    printf '%s/%s%s%s\n' "$base_dir" "$rest" "$flake_query" "$flake_frag"
+    ;;
+  *)
+    printf '%s\n' "$uri"
+    ;;
+  esac
+}
 
 resolve_home_manager_flake() {
   local user host candidate has_candidate
@@ -352,6 +445,7 @@ run_flake_validation() {
 
 run_home_manager_build() {
   local status=0
+  local build_flake
 
   section_start "Building Home Manager configuration without activation"
 
@@ -365,16 +459,46 @@ run_home_manager_build() {
     section_end "failed"
     return 1
   }
-  home-manager build \
-    --flake "$RESOLVED_HOME_MANAGER_FLAKE" \
-    --show-trace \
-    --no-out-link \
-    --no-update-lock-file || status=$?
+
+  cleanup_build_dir
+  BUILT_HOME_MANAGER_GENERATION=""
+  # `run_validation` is invoked inside `|| exit $?`, which suppresses `set -e`
+  # here; check `mktemp` and `cd` explicitly so a build can never fall through
+  # into the repository and drop `./result` there.
+  if ! HOME_MANAGER_BUILD_DIR="$(
+    mktemp -d "${TMPDIR:-/tmp}/dotfiles-hm-build.XXXXXX"
+  )" || [ -z "$HOME_MANAGER_BUILD_DIR" ] || [ ! -d "$HOME_MANAGER_BUILD_DIR" ]; then
+    HOME_MANAGER_BUILD_DIR=""
+    warn "Cannot create temporary directory for Home Manager build"
+    section_end "failed"
+    return 1
+  fi
+  build_flake="$(
+    resolve_flake_uri_from_dir "$RESOLVED_HOME_MANAGER_FLAKE" "$PWD"
+  )"
+
+  (
+    cd -- "$HOME_MANAGER_BUILD_DIR" || exit 1
+    home-manager build \
+      --flake "$build_flake" \
+      --show-trace \
+      --no-update-lock-file
+  ) || status=$?
 
   if [ "$status" -ne 0 ]; then
+    cleanup_build_dir
     warn "home-manager build failed (exit code: $status)"
     section_end "failed"
     return "$status"
+  fi
+
+  if [ -L "$HOME_MANAGER_BUILD_DIR/result" ]; then
+    BUILT_HOME_MANAGER_GENERATION="$(
+      readlink -f -- "$HOME_MANAGER_BUILD_DIR/result" || true
+    )"
+  fi
+  if [ -z "$BUILT_HOME_MANAGER_GENERATION" ]; then
+    warn "home-manager build produced no result link; skipping closure preview"
   fi
 
   section_end "done"
@@ -450,9 +574,56 @@ print_flake_lock_changes() {
   fi
 }
 
+print_closure_preview() {
+  local generation_before="$1"
+  local generation_built="$2"
+
+  PREVIEWED_HOME_MANAGER_BEFORE=""
+  PREVIEWED_HOME_MANAGER_GENERATION=""
+
+  [ -n "$generation_built" ] || return 0
+
+  section_start "Planned Home Manager changes"
+
+  if [ -z "$generation_before" ]; then
+    printf 'Current: (none)\n'
+    printf 'Built:   %s\n' "$generation_built"
+    msg "No active Home Manager generation to compare against."
+    section_end "skipped"
+    return 0
+  fi
+
+  if [ "$generation_before" = "$generation_built" ]; then
+    msg "Home Manager generation is unchanged: $generation_built"
+    section_end "skipped"
+    return 0
+  fi
+
+  printf 'Current: %s\n' "$generation_before"
+  printf 'Built:   %s\n' "$generation_built"
+  msg
+  msg "Planned Nix closure changes:"
+  if have nix; then
+    if nix store diff-closures "$generation_before" "$generation_built"; then
+      PREVIEWED_HOME_MANAGER_BEFORE="$generation_before"
+      PREVIEWED_HOME_MANAGER_GENERATION="$generation_built"
+    else
+      warn "Could not compare the planned Home Manager generation closures"
+    fi
+  else
+    warn "Cannot compare Home Manager generations (nix not found)"
+  fi
+
+  section_end "done"
+}
+
 run_validation() {
+  local generation_before
+
   run_flake_validation || return
   run_home_manager_build || return
+  generation_before="$(current_home_manager_generation || true)"
+  print_closure_preview "$generation_before" "$BUILT_HOME_MANAGER_GENERATION"
 }
 
 # After a validated update, the refreshed lock is the update's deliverable;
@@ -542,11 +713,20 @@ commit_flake_lock() {
 }
 
 current_home_manager_generation() {
-  local profile
+  local xdg_profiles legacy_profile user_name
 
-  profile="${XDG_STATE_HOME:-$HOME/.local/state}/nix/profiles/home-manager"
-  [ -L "$profile" ] || return 1
-  readlink -f -- "$profile"
+  xdg_profiles="${XDG_STATE_HOME:-$HOME/.local/state}/nix/profiles"
+  if [ -d "$xdg_profiles" ]; then
+    [ -L "$xdg_profiles/home-manager" ] || return 1
+    readlink -f -- "$xdg_profiles/home-manager"
+    return
+  fi
+
+  user_name="${USER:-$(whoami 2>/dev/null || true)}"
+  [ -n "$user_name" ] || return 1
+  legacy_profile="${NIX_STATE_DIR:-/nix/var/nix}/profiles/per-user/$user_name/home-manager"
+  [ -L "$legacy_profile" ] || return 1
+  readlink -f -- "$legacy_profile"
 }
 
 # True when before and after are two different commits, so before..after is
@@ -603,14 +783,21 @@ print_generation_changelog() {
     [ "$generation_before" != "$generation_after" ]; then
     printf 'Previous: %s\n' "$generation_before"
     printf 'Current:  %s\n' "$generation_after"
-    msg
-    msg "Nix closure changes:"
-    if have nix; then
-      if ! nix store diff-closures "$generation_before" "$generation_after"; then
-        warn "Could not compare the Home Manager generation closures"
-      fi
+    # Skip repeating `nix store diff-closures` when `print_closure_preview`
+    # already succeeded for the exact same (before, after) generation pair.
+    if [ "$generation_before" = "$PREVIEWED_HOME_MANAGER_BEFORE" ] &&
+      [ "$generation_after" = "$PREVIEWED_HOME_MANAGER_GENERATION" ]; then
+      msg "Nix closure changes: (matches planned preview above)"
     else
-      warn "Cannot compare Home Manager generations (nix not found)"
+      msg
+      msg "Nix closure changes:"
+      if have nix; then
+        if ! nix store diff-closures "$generation_before" "$generation_after"; then
+          warn "Could not compare the Home Manager generation closures"
+        fi
+      else
+        warn "Cannot compare Home Manager generations (nix not found)"
+      fi
     fi
     reported=1
   elif [ -n "$generation_before" ] &&
@@ -1001,6 +1188,7 @@ stash_dirty_submodules() {
 # source it to exercise the functions above without performing an update.
 main() {
   local section_result status unmerged repo_top branch_ref remote remote_ref fetched pulled_head
+  trap cleanup_build_dir EXIT
 
   # Argument parsing
   #--------------------------------------------------------------------------------------------------
