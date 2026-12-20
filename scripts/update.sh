@@ -18,7 +18,7 @@
 ###     3. Run `nix fmt .`
 ###     4. Run `nix flake update` and summarize flake input changes
 ###     5. Validate the flake, build the Home Manager configuration, and preview planned closure changes
-###     6. Commit the refreshed lock and optionally run `home-manager switch`
+###     6. Optionally prompt with `--confirm`, commit the refreshed lock, and optionally run `home-manager switch`
 ###     7. Report the generation changelog and repository shortlog
 ###
 ### Usage:
@@ -47,6 +47,7 @@ set -euo pipefail
 UPDATE_SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 AUTO_STASH_SUBMODULES=0
+CONFIRM=0
 MODE=update
 MODE_SET=0
 SKIP_PULL=0
@@ -243,6 +244,12 @@ Options:
     --show-changes
         After activation, show the committed Git diff when HEAD advanced.
         If HEAD is unchanged, show the staged diff when one exists.
+
+    --confirm
+        Prompt for confirmation ([y/N], default No) after showing the planned
+        Home Manager changes and before committing flake.lock or running
+        home-manager switch. Requires an interactive terminal (checked during
+        argument validation) and cannot be combined with check mode.
 
     -h, --help
         Show this help.
@@ -615,6 +622,35 @@ print_closure_preview() {
   fi
 
   section_end "done"
+}
+
+confirm_apply() {
+  local prompt="$1"
+  local reply=""
+
+  [ "$CONFIRM" -eq 1 ] || return 0
+
+  if [ ! -t 0 ] || [ ! -t 2 ]; then
+    die "cannot prompt for --confirm without an interactive terminal"
+  fi
+
+  printf '\n%s [y/N] ' "$prompt" >&2
+  if ! IFS= read -r reply; then
+    reply=""
+  fi
+
+  case "$reply" in
+  [yY] | [yY][eE][sS])
+    return 0
+    ;;
+  *)
+    warn "Aborted before committing flake.lock or activating Home Manager."
+    if [ -n "$(git status --porcelain -- flake.lock 2>/dev/null || true)" ]; then
+      msg "Uncommitted flake.lock changes remain (inspect with 'git diff -- flake.lock' / 'git diff --cached -- flake.lock', or run './scripts/update.sh apply' to activate later)."
+    fi
+    return 1
+    ;;
+  esac
 }
 
 run_validation() {
@@ -1211,6 +1247,9 @@ main() {
     --show-changes)
       SHOW_CHANGES=1
       ;;
+    --confirm)
+      CONFIRM=1
+      ;;
     -h | --help)
       usage
       exit 0
@@ -1256,6 +1295,14 @@ main() {
     die "apply mode cannot be combined with --skip-home-manager; use check mode instead"
   fi
 
+  if [ "$MODE" = "check" ] && [ "$CONFIRM" -eq 1 ]; then
+    die "check mode cannot be combined with --confirm; check never mutates the lock or active profile"
+  fi
+
+  if [ "$CONFIRM" -eq 1 ] && { [ ! -t 0 ] || [ ! -t 2 ]; }; then
+    die "cannot prompt for --confirm without an interactive terminal"
+  fi
+
   # Basic checks
   #--------------------------------------------------------------------------------------------------
 
@@ -1286,6 +1333,7 @@ main() {
   apply)
     print_flake_lock_changes "$UPDATE_START_GIT_HEAD" 0
     run_validation || exit $?
+    confirm_apply "Activate the validated Home Manager configuration?" || exit 1
     run_home_manager_switch || exit $?
     finish_successfully
     exit 0
@@ -1484,6 +1532,12 @@ main() {
   #--------------------------------------------------------------------------------------------------
 
   run_validation || exit $?
+
+  if [ "$SKIP_HOME_MANAGER" -eq 1 ]; then
+    confirm_apply "Commit any refreshed flake.lock without activating?" || exit 1
+  else
+    confirm_apply "Commit any refreshed flake.lock and activate Home Manager?" || exit 1
+  fi
 
   # The refreshed lock is part of the validated result; commit it even when
   # activation is deferred with --skip-home-manager.

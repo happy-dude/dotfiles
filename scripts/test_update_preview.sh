@@ -402,4 +402,137 @@ grep -F -- '=== Planned Home Manager changes ===' <<<"$skip_hm_output" >/dev/nul
   fail '--skip-home-manager omitted planned Home Manager preview'
 assert_no_build_dirs
 
-printf 'Updater preview tests passed.\n'
+# 8. --confirm without a TTY fails up front before pull or nix flake update.
+cp "$lock_v3" "$repo/flake.lock"
+lock_before_nontty="$(<"$repo/flake.lock")"
+ln -sfn "$gen_old" "$state_dir/nix/profiles/home-manager"
+non_tty_status=0
+non_tty_output="$(
+  PATH="$fake_bin:$PATH" \
+    XDG_STATE_HOME="$state_dir" \
+    NIX_STATE_DIR="$empty_nix_state" \
+    FAKE_LOCK_NEXT="$lock_v2" \
+    FAKE_GEN_BUILT="$gen_new" \
+    FAKE_DIFF_LOG="$diff_log" \
+    FAKE_HM_LOG="$hm_log" \
+    bash "$UPDATE_SCRIPT" update --confirm "$repo" </dev/null 2>&1
+)" || non_tty_status=$?
+[ "$non_tty_status" -ne 0 ] ||
+  fail '--confirm succeeded without an interactive terminal'
+grep -F -- 'interactive terminal' <<<"$non_tty_output" >/dev/null ||
+  fail '--confirm non-TTY refusal lacked explanation'
+if grep -F -- '=== Updating flake inputs ===' <<<"$non_tty_output" >/dev/null; then
+  fail '--confirm non-TTY ran update steps before refusing'
+fi
+[ "$(<"$repo/flake.lock")" = "$lock_before_nontty" ] ||
+  fail '--confirm non-TTY modified flake.lock before refusing'
+[ "$(readlink -f -- "$state_dir/nix/profiles/home-manager")" = "$gen_old" ] ||
+  fail '--confirm non-TTY refusal activated profile'
+[ "$(git -C "$repo" rev-parse HEAD)" = "$head_before_check" ] ||
+  fail '--confirm non-TTY refusal committed flake.lock'
+
+# 9. --confirm on a real PTY: decline, bare Enter, non-yes, EOF, and accept.
+run_in_pty() {
+  local reply="$1"
+  shift
+  python3 - "$reply" "$@" <<'PY'
+import errno, os, pty, select, subprocess, sys, time
+
+reply = sys.argv[1].encode()
+cmd = sys.argv[2:]
+master, slave = pty.openpty()
+proc = subprocess.Popen(
+    cmd,
+    stdin=slave,
+    stdout=slave,
+    stderr=slave,
+    close_fds=True,
+)
+os.close(slave)
+buf = bytearray()
+sent = False
+deadline = time.monotonic() + 20.0
+while time.monotonic() < deadline:
+    r, _, _ = select.select([master], [], [], 0.1)
+    if r:
+        try:
+            chunk = os.read(master, 4096)
+        except OSError as exc:
+            if exc.errno == errno.EIO:
+                break
+            raise
+        if not chunk:
+            break
+        buf.extend(chunk)
+        if not sent and b"[y/N]" in buf:
+            os.write(master, reply)
+            sent = True
+    elif proc.poll() is not None:
+        break
+# Drain any trailing output written right before child exit.
+while True:
+    r, _, _ = select.select([master], [], [], 0.05)
+    if not r:
+        break
+    try:
+        chunk = os.read(master, 4096)
+    except OSError as exc:
+        if exc.errno == errno.EIO:
+            break
+        raise
+    if not chunk:
+        break
+    buf.extend(chunk)
+os.close(master)
+rc = proc.wait(timeout=5)
+sys.stdout.buffer.write(buf)
+sys.exit(rc)
+PY
+}
+
+for reply_case in $'n\n' $'\n' $'maybe\n' $'\x04'; do
+  decline_status=0
+  decline_output="$(
+    PATH="$fake_bin:$PATH" \
+      XDG_STATE_HOME="$state_dir" \
+      NIX_STATE_DIR="$empty_nix_state" \
+      FAKE_GEN_BUILT="$gen_new" \
+      FAKE_DIFF_LOG="$diff_log" \
+      FAKE_HM_LOG="$hm_log" \
+      run_in_pty "$reply_case" \
+      bash "$UPDATE_SCRIPT" update --skip-pull --skip-submodules --skip-nix-fmt --skip-nix-flake --confirm "$repo" 2>&1
+  )" || decline_status=$?
+  [ "$decline_status" -ne 0 ] ||
+    fail "--confirm did not abort for reply: $reply_case"
+  grep -F -- 'Aborted before committing flake.lock or activating Home Manager.' <<<"$decline_output" >/dev/null ||
+    fail '--confirm decline did not report abort'
+  grep -F -- 'git diff -- flake.lock' <<<"$decline_output" >/dev/null ||
+    fail '--confirm decline did not print non-destructive lock inspection hint'
+  [ "$(git -C "$repo" rev-parse HEAD)" = "$head_before_check" ] ||
+    fail '--confirm decline committed flake.lock'
+  [ "$(<"$repo/flake.lock")" = "$lock_before_nontty" ] ||
+    fail '--confirm decline altered working flake.lock'
+  [ "$(readlink -f -- "$state_dir/nix/profiles/home-manager")" = "$gen_old" ] ||
+    fail '--confirm decline activated profile'
+  assert_no_build_dirs
+done
+
+accept_output="$(
+  PATH="$fake_bin:$PATH" \
+    XDG_STATE_HOME="$state_dir" \
+    NIX_STATE_DIR="$empty_nix_state" \
+    FAKE_GEN_BUILT="$gen_new" \
+    FAKE_DIFF_LOG="$diff_log" \
+    FAKE_HM_LOG="$hm_log" \
+    run_in_pty $'y\n' \
+    bash "$UPDATE_SCRIPT" update --skip-pull --skip-submodules --skip-nix-fmt --skip-nix-flake --confirm "$repo" 2>&1
+)"
+grep -F -- '=== Done! ===' <<<"$accept_output" >/dev/null ||
+  fail '--confirm accept did not complete the update'
+[ "$(readlink -f -- "$state_dir/nix/profiles/home-manager")" = "$gen_new" ] ||
+  fail '--confirm accept did not activate the new generation'
+[ -z "$(git -C "$repo" status --porcelain -- flake.lock)" ] ||
+  fail '--confirm accept did not commit flake.lock'
+assert_no_build_dirs
+
+printf 'Updater preview and confirm tests passed.\n'

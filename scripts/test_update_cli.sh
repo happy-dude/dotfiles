@@ -46,6 +46,16 @@ assert_rejects 'apply without activation' \
   'apply mode cannot be combined with --skip-home-manager' \
   apply --skip-home-manager
 
+# Check mode never mutates the lock or active profile, so --confirm is invalid.
+assert_rejects 'check with confirm' \
+  'check mode cannot be combined with --confirm' \
+  check --confirm
+
+# --confirm without an interactive terminal must fail before any step runs.
+assert_rejects 'confirm without terminal' \
+  'interactive terminal' \
+  update --confirm </dev/null
+
 # Profile selection must prefer `<user>@<short-host>` when exported by the
 # flake, fall back to `<user>`, and honor an explicit HOME_MANAGER_FLAKE.
 (
