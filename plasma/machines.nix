@@ -1,5 +1,6 @@
-# Per-machine Plasma values, keyed by username: built-in input devices and the
-# Xwayland scale. Devices that move between machines are in default.nix.
+# Per-machine Plasma values, keyed by username (both `schan` profiles run on
+# the same ThinkPad P1 Gen 8): built-in input devices and Xwayland scale.
+# Devices that move between machines are in default.nix.
 #
 # KWin matches input devices by libinput name and vendor/product ID:
 #   grep -H . /sys/class/input/event*/device/{name,id/vendor,id/product}

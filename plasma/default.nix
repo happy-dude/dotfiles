@@ -66,8 +66,21 @@
     "${device.name}: acceleration and pointerSpeed both set PointerAcceleration"; {
       ${group} = lib.mapAttrs' (key: lib.nameValuePair (inputKeys.${key} or (throw "${device.name}: unknown input setting ${key}"))) settings;
     };
+  # Derive kdeglobals RGB and plasma-apply-colorscheme hex from one color.
+  accent = {
+    r = 248;
+    g = 108;
+    b = 0;
+  };
+  toHex2 = n: lib.fixedWidthString 2 "0" (lib.toLower (lib.toHexString n));
+  accentRgb = "${toString accent.r},${toString accent.g},${toString accent.b}";
+  accentHex = "#${toHex2 accent.r}${toHex2 accent.g}${toHex2 accent.b}";
+
   okularPart = {
-    "Core Performance".TextHinting = "Enabled";
+    "Core Performance" = {
+      MemoryLevel = "Greedy";
+      TextHinting = "Enabled";
+    };
     "Main View".ShowLeftPanel = false;
     PageView.MouseMode = "TextSelect";
   };
@@ -126,6 +139,14 @@ in {
         inherit cursor;
       };
 
+      # `plasma-apply-lookandfeel` runs at priority 1 and resets `[Colors:*]`
+      # to Breeze Blue. Reapply the orange accent at priority 2 on every login.
+      startup.startupScript."accent_color" = {
+        text = "plasma-apply-colorscheme --accent-color '${accentHex}' BreezeDark";
+        priority = 2;
+        runAlways = true;
+      };
+
       input.keyboard = {
         numlockOnStartup = "on";
         layouts = [
@@ -182,6 +203,7 @@ in {
           "Meta+B"
         ];
         plasmashell = {
+          "clipboard_action" = "Meta+Ctrl+X";
           "manage activities" = "Meta+Q";
           "next activity" = "Meta+A";
           "previous activity" = "Meta+Shift+A";
@@ -191,11 +213,14 @@ in {
       configFile = {
         kdeglobals = {
           General = {
-            AccentColor = "248,108,0";
-            LastUsedCustomAccentColor = "248,108,0";
+            AccentColor = accentRgb;
+            LastUsedCustomAccentColor = accentRgb;
             TerminalApplication = "ghostty --gtk-single-instance=true";
             TerminalService = "com.mitchellh.ghostty.desktop";
+            UseSystemBell = true;
           };
+          # Disable X11 client self-scaling so KWin applies Xwayland.Scale itself.
+          KScreen.XwaylandClientsScale = false;
           Icons.Theme = iconTheme;
           KDE = {
             LookAndFeelPackage = "org.kde.breezedark.desktop";
@@ -327,6 +352,14 @@ in {
         };
 
         okularpartrc = okularPart;
+
+        arkrc = {
+          General = {
+            LockSidebar = true;
+            ShowSidebar = true;
+          };
+          MainWindow.StatusBar = "Disabled";
+        };
 
         kded5rc."Module-device_automounter".autoload = false;
 

@@ -105,6 +105,7 @@ in {
     noto-fonts-monochrome-emoji
 
     nerd-fonts.caskaydia-cove
+    nerd-fonts.caskaydia-mono
     nerd-fonts.comic-shanns-mono
     nerd-fonts.dejavu-sans-mono
     nerd-fonts.droid-sans-mono
