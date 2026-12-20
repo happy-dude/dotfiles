@@ -13,10 +13,10 @@
 ###     update  Run the update workflow below, validate it, and optionally activate it (default)
 ###
 ### Update workflow:
-###     1. Update the main dotfiles repository
+###     1. Update the main dotfiles repository and show incoming commits
 ###     2. Sync / init / update configured git submodules, if any
 ###     3. Run `nix fmt .`
-###     4. Run `nix flake update`
+###     4. Run `nix flake update` and summarize flake input changes
 ###     5. Validate the flake, build the Home Manager configuration, and commit the refreshed lock
 ###     6. Optionally run `home-manager switch`
 ###     7. Report the generation closure changes and repository shortlog
@@ -43,6 +43,8 @@ set -euo pipefail
 #--------------------------------------------------------------------------------------------------
 # Defaults / globals
 #--------------------------------------------------------------------------------------------------
+
+UPDATE_SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 AUTO_STASH_SUBMODULES=0
 MODE=update
@@ -376,6 +378,76 @@ run_home_manager_build() {
   fi
 
   section_end "done"
+}
+
+print_pulled_commits() {
+  local git_before="$1"
+  local git_after="$2"
+  local commits=""
+
+  git_head_advanced "$git_before" "$git_after" || return 0
+  if ! commits="$(
+    git log --format='  %h %s' "${git_before}..${git_after}" 2>/dev/null
+  )"; then
+    warn "Could not list incoming commits"
+    return 0
+  fi
+  if [ -n "$commits" ]; then
+    msg "Incoming commits:"
+    printf '%s\n' "$commits"
+  fi
+}
+
+# Summarize flake.lock input changes relative to base_rev (normally the commit
+# at run start, so both pulled and freshly fetched lock updates are covered).
+# Informational: silently skipped if flake.lock is absent on either side, and
+# warns without failing if the diff or lock parser fails.
+print_flake_lock_changes() {
+  local base_rev="$1"
+  local always_announce="${2:-0}"
+  local diff_status=0
+  local diff_output=""
+
+  [ -f flake.lock ] || return 0
+  git cat-file -e "${base_rev}:flake.lock" 2>/dev/null || return 0
+
+  git diff --quiet "$base_rev" -- flake.lock 2>/dev/null || diff_status=$?
+  if [ "$diff_status" -eq 0 ]; then
+    if [ "$always_announce" -eq 1 ]; then
+      section_start "Flake input changes"
+      msg "No flake input changes."
+      section_end "skipped"
+    fi
+    return 0
+  fi
+  if [ "$diff_status" -gt 1 ]; then
+    warn "Could not inspect flake.lock changes against $base_rev"
+    return 0
+  fi
+
+  section_start "Flake input changes"
+  if ! have python3 || [ ! -f "$UPDATE_SCRIPT_DIR/flake_lock_diff.py" ]; then
+    warn "Cannot summarize flake.lock changes (python3 or flake_lock_diff.py missing)"
+    section_end "skipped"
+    return 0
+  fi
+
+  if ! diff_output="$(
+    git show "${base_rev}:flake.lock" 2>/dev/null |
+      python3 "$UPDATE_SCRIPT_DIR/flake_lock_diff.py" - flake.lock
+  )"; then
+    warn "Could not compare flake.lock input changes"
+    section_end "skipped"
+    return 0
+  fi
+
+  if [ -n "$diff_output" ]; then
+    printf '%s\n' "$diff_output"
+    section_end "done"
+  else
+    msg "No logical flake input changes."
+    section_end "skipped"
+  fi
 }
 
 run_validation() {
@@ -928,7 +1000,7 @@ stash_dirty_submodules() {
 # Everything below runs only when this file is executed. The test suites
 # source it to exercise the functions above without performing an update.
 main() {
-  local section_result status unmerged repo_top branch_ref remote remote_ref fetched
+  local section_result status unmerged repo_top branch_ref remote remote_ref fetched pulled_head
 
   # Argument parsing
   #--------------------------------------------------------------------------------------------------
@@ -1018,11 +1090,13 @@ main() {
 
   case "$MODE" in
   check)
+    print_flake_lock_changes "$UPDATE_START_GIT_HEAD" 0
     run_validation || exit $?
     finish_successfully
     exit 0
     ;;
   apply)
+    print_flake_lock_changes "$UPDATE_START_GIT_HEAD" 0
     run_validation || exit $?
     run_home_manager_switch || exit $?
     finish_successfully
@@ -1065,6 +1139,8 @@ main() {
         section_end "failed"
         die "the autostash could not be restored; resolve the conflicts, then drop the stash"
       fi
+      pulled_head="$(git rev-parse --verify HEAD 2>/dev/null || true)"
+      print_pulled_commits "$UPDATE_START_GIT_HEAD" "$pulled_head"
       section_end "done"
     else
       warn "No upstream tracking branch configured; skipping pull (use --skip-pull to suppress this warning)"
@@ -1207,6 +1283,12 @@ main() {
 
     section_end "$section_result"
     abort_failed_section "$section_result"
+  fi
+
+  if [ "$SKIP_NIX_FLAKE" -eq 0 ]; then
+    print_flake_lock_changes "$UPDATE_START_GIT_HEAD" 1
+  else
+    print_flake_lock_changes "$UPDATE_START_GIT_HEAD" 0
   fi
 
   #--------------------------------------------------------------------------------------------------
