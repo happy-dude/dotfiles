@@ -170,25 +170,32 @@ different directory.
 `scripts/update.sh` is the one-shot orchestrator with three explicit modes:
 
 ```bash
-./scripts/update.sh check                # validate and build the selected locked configuration
-./scripts/update.sh apply                # validate, build, then activate the existing lock
+./scripts/update.sh check                # validate, build, and preview closure changes
+./scripts/update.sh apply                # validate, build, preview, then activate the existing lock
 ./scripts/update.sh apply --show-changes # include the committed or staged Git diff
 ./scripts/update.sh update               # full update; default when the mode is omitted
+./scripts/update.sh --confirm            # pause after the preview before committing or switching
 ./scripts/update.sh --autostash-submodules --verbose   # retain dirty-submodule stashes for review
 ```
 
 `check` does not change the lock file or active profile. `apply` validates and
 builds before activating the existing lock. `update` runs the mutable update
 workflow, validates and builds its result, then activates unless
-`--skip-home-manager` is set. After a successful activation, both modes compare
-the previous and current Home Manager store closures with
-`nix store diff-closures`. They also print a repository shortlog when the update
-advanced Git HEAD. `--show-changes` adds the full committed diff for that range;
-when HEAD did not advance, it shows the staged diff if one exists. `--verbose`
-implies `--show-changes`. Changelog rendering is informational: a reporting
-failure warns but does not turn a successful activation into a failure. The
-script is fail-closed for state changes: any failed update step, flake check, or
-Home Manager build prevents activation.
+`--skip-home-manager` is set. Before activation, all three modes summarize
+logical `flake.lock` input changes via `scripts/flake_lock_diff.py` relative to
+the run's starting commit (always printed after `nix flake update`, including a
+no-change notice, and printed in `check`/`apply` when `flake.lock` is dirty) and
+compare the active Home Manager generation against the freshly built activation
+package with `nix store diff-closures` (building in a temporary directory so no
+`./result` symlink lands in the checkout). After a successful activation, the
+changelog skips rerunning `nix store diff-closures` when the switched generation
+matches the preview and prints a repository shortlog when Git HEAD advanced.
+`--show-changes` adds the full committed diff for that range; when HEAD did not
+advance, it shows the staged diff if one exists. `--verbose` implies
+`--show-changes`. Preview and changelog rendering are informational: a reporting
+failure warns but does not turn a validated build or activation into a failure.
+The script is fail-closed for state changes: any failed update step, flake
+check, or Home Manager build prevents activation.
 
 Rime updates happen through `nix flake update`. A subsequent Home Manager
 activation rebuilds generated schemas when the static Rime source stamp changes,
@@ -197,13 +204,18 @@ locked; the formatter then runs with `--no-update-lock-file` as well, so a lock
 that disagrees with `flake.nix` fails the formatting step instead of being
 rewritten.
 
-Update-mode step order is: fetch the tracking branch and fast-forward if
-possible, stopping on divergence or a conflicting autostash; generic submodule
-handling when `.gitmodules` contains entries; `nix fmt .`; `nix flake update`;
-locked flake validation and Home Manager build; committing the refreshed
-`flake.lock`; optional activation; and the post-activation generation changelog.
-`apply` also commits a dirty `flake.lock` after a successful activation. A lock
-with different staged and unstaged changes is left for manual review: an
+Update-mode step order is: fetch the tracking branch, fast-forward if possible
+(stopping on divergence or a conflicting autostash), and print any incoming
+commits; generic submodule handling when `.gitmodules` contains entries;
+`nix fmt .`; `nix flake update` followed by the `flake.lock` input diff; locked
+flake validation, Home Manager build, and planned closure preview; optional
+`--confirm` prompt; committing the refreshed `flake.lock`; optional activation;
+and the post-activation generation changelog. `apply` also commits a dirty
+`flake.lock` after a successful activation. `--confirm` requires an interactive
+terminal (checked during argument validation before any step runs), defaults to
+No, and aborts before committing `flake.lock` or switching Home Manager if
+declined; `check --confirm` is rejected because `check` never mutates state. A
+lock with different staged and unstaged changes is left for manual review: an
 autostashing pull or a path-limited commit could discard the staged version.
 Consecutive lock updates amend the previous `nix: update flake.lock` commit, but
 only while no remote-tracking branch contains it, HEAD is on a branch, and no
