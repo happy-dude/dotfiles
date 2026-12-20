@@ -38,6 +38,10 @@ in
     (import ./workflow.nix {inherit lib pkgs;})
     (import ../aerc/check.nix {inherit homes lib pkgs;})
     (import ../agents/check.nix {inherit homes lib pkgs;})
+    (import ../desktop-apps/check.nix {
+      homes = homes // {nixos-probe = nixosProbe;};
+      inherit lib pkgs;
+    })
     (import ../devshells/check.nix {inherit devShells homes lib pkgs;})
     (import ../emacs/check.nix {inherit homes lib pkgs;})
     (import ../ghostty/check.nix {

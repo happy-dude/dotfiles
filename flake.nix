@@ -23,6 +23,13 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Firefox Nightly prebuilt binaries for native NixOS profiles.
+    # https://github.com/nix-community/flake-firefox-nightly
+    firefox-nightly = {
+      url = "github:nix-community/flake-firefox-nightly";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # ghostty
     # https://ghostty.org/docs/install/binary#nix-flake
     # https://github.com/ghostty-org/ghostty/blob/main/flake.nix
@@ -169,6 +176,10 @@
     system = "x86_64-linux";
     pkgs = import nixpkgs {
       inherit system;
+      config.allowUnfreePredicate = pkg:
+        builtins.elem (lib.getName pkg) [
+          "zoom"
+        ];
       overlays = [
         inputs.neovim-nightly-overlay.overlays.default
         inputs.rust-overlay.overlays.default
@@ -223,6 +234,7 @@
             ./aerc
             ./agents
             ./bat
+            ./desktop-apps
             ./dictionaries
             ./emacs
             ./fish
