@@ -61,6 +61,8 @@ jobs:
 
       - name: Evaluate Home Manager configurations
         run: |
+          nix eval --no-update-lock-file --raw '.#homeConfigurations."schan@nova".activationPackage.drvPath'
+          printf '\n'
           nix eval --no-update-lock-file --raw .#homeConfigurations.schan.activationPackage.drvPath
           printf '\n'
           nix eval --no-update-lock-file --raw .#homeConfigurations.stachan.activationPackage.drvPath
@@ -73,5 +75,6 @@ jobs:
         run: |
           nix build --no-link --print-build-logs \
             --no-update-lock-file \
+            '.#homeConfigurations."schan@nova".activationPackage' \
             .#homeConfigurations.schan.activationPackage \
             .#homeConfigurations.stachan.activationPackage

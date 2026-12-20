@@ -129,7 +129,9 @@ in {
       overrideConfig = false;
       immutableByDefault = false;
 
-      panels = lib.optionals profile.managePlasmaPanels (import ./panels.nix);
+      panels = lib.optionals profile.managePlasmaPanels (import ./panels.nix {
+        inherit (profile) hasFlatpak;
+      });
 
       # Plasma copies these to GTK itself (settings.ini and
       # org.gnome.desktop.interface). Home Manager's gtk module would make
@@ -221,6 +223,7 @@ in {
           };
           # Disable X11 client self-scaling so KWin applies Xwayland.Scale itself.
           KScreen.XwaylandClientsScale = false;
+
           Icons.Theme = iconTheme;
           KDE = {
             LookAndFeelPackage = "org.kde.breezedark.desktop";
@@ -287,13 +290,16 @@ in {
             OrderMinimizedMode = 1;
             ShowDesktopMode = 1;
           };
-          # KWin launches whichever Fcitx the profile provides.
+          # KWin launches whichever Fcitx owns the Wayland frontend: NixOS
+          # system profile, generic-Linux /usr package, or Home Manager.
           Wayland = {
             InputMethod = {
               value =
-                if profile.hostFcitx
-                then "/usr/share/applications/fcitx5-wayland-launcher.desktop"
-                else "${config.home.profileDirectory}/share/applications/fcitx5-wayland-launcher.desktop";
+                if !profile.hostFcitx
+                then "${config.home.profileDirectory}/share/applications/fcitx5-wayland-launcher.desktop"
+                else if profile.isNixOS
+                then "/run/current-system/sw/share/applications/fcitx5-wayland-launcher.desktop"
+                else "/usr/share/applications/fcitx5-wayland-launcher.desktop";
               shellExpand = true;
             };
             VirtualKeyboardEnabled = true;

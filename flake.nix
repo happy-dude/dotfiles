@@ -195,6 +195,17 @@
     # composition (module imports below) reads them here directly. Adding a
     # machine means stating its facts here.
     profiles = {
+      "schan@nova" = {
+        username = "schan";
+        desktop = "plasma";
+        nixPackage = null;
+        hasRustup = true;
+        hasFlatpak = false;
+        hasSolaar = true;
+        hostFcitx = true;
+        managePlasmaPanels = true;
+        isNixOS = true;
+      };
       schan = {
         username = "schan";
         desktop = "plasma";
@@ -278,16 +289,12 @@
           ++ lib.optional (profile.desktop == "plasma") ./kwi/preferences.nix;
       };
     homes = lib.mapAttrs (_: mkHome) profiles;
-    # Synthetic NixOS fixture built from schan (the profile scheduled to move)
-    # so Plasma, Flatpak, Solaar, host-provided Nix, and every isNixOS gate
-    # stay verified on every check before any live profile flips.
-    nixosProbe = mkHome (profiles.schan // {isNixOS = true;});
     devShells = import ./devshells {inherit inputs pkgs;};
     treefmtConfig = import ./treefmt.nix {
       inherit pkgs self treefmt-nix;
     };
     checksConfig = import ./checks {
-      inherit devShells homes lib nixosProbe pkgs profiles self;
+      inherit devShells homes lib pkgs profiles self;
       treefmtChecks = treefmtConfig.checks;
     };
   in {
