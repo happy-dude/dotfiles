@@ -37,7 +37,10 @@
       enable = true;
       defaultNetwork.settings.dns_enabled = true;
     };
-    libvirtd.enable = true;
+    libvirtd = {
+      enable = true;
+      qemu.swtpm.enable = true;
+    };
   };
 
   environment.systemPackages = with pkgs; [
