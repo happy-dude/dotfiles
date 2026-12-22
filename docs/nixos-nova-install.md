@@ -305,28 +305,49 @@ has no `schan` account) and does not echo characters while typing.
    volume read-only, and mount `/var/home/schan` read-only (e.g. `/mnt/old`).
 5. Copy personal data and machine-local state with
    `rsync -aHAX --info=progress2`:
-   - **Personal trees:** copy `Downloads`, `Documents`, `Pictures`, `Videos`,
-     `Music`, and local Git repos into `~/`; copy `/mnt/old/org/` into
-     `~/box/org/` with `--exclude='.dir-locals.el'` so Kinoite's Home Manager
-     store symlink does not overwrite `nova`'s.
+   - **Personal trees:** copy `Downloads`, `Documents` (including `OSCAR_Data`),
+     `Pictures`, `Videos`, `Music`, `Dygma`, `sources`, `plum`, `~/.mail/`,
+     `~/.wine/`, `~/.renpy/`, and local Git repos into `~/`; copy
+     `~/.local/share/fonts/canto-hk/` (skipping the `home-manager` symlink);
+     copy `/mnt/old/org/` into `~/box/org/` with `--exclude='.dir-locals.el'` so
+     Kinoite's Home Manager store symlink does not overwrite `nova`'s.
    - **Firefox profiles:** `~/.mozilla/firefox/` and/or
      `~/.config/mozilla/firefox/` (or the Flatpak path); close Firefox first,
      skip `~/.cache/mozilla/`, and run `firefox -P` / `firefox-nightly -P` once
      to rebind `installs.ini`.
-   - **Flatpak data -> native XDG paths:** move data out of
-     `/mnt/old/.var/app/<app-id>/` into `~/.thunderbird/`,
-     `~/.config/chromium/`, `~/.local/share/Steam/`, and OSCAR's data directory.
-   - **Secrets and local state:** `~/.ssh/`, `~/.gnupg/`,
-     `~/.config/rclone/rclone.conf`, `~/.config/git/local.config`,
-     `~/.config/nix/local.conf`, `~/.config/fish/secrets.fish`,
-     `~/.config/emacs/custom.el`, `~/.local/share/Anki2/`,
-     `~/.local/share/fcitx5/rime/*.userdb`, `~/.omp/agent/`, `~/.claude/`,
-     `~/.codex/`, `~/.config/opencode/local.json`.
+   - **Flatpak data -> native XDG paths:** copy app state out of
+     `/mnt/old/.var/app/<app-id>/` (skipping `cache/` and `.ld.so`):
+     - `org.mozilla.thunderbird/.thunderbird/` -> `~/.thunderbird/`
+     - `com.valvesoftware.Steam/.local/share/Steam/` -> `~/.local/share/Steam/`
+       and `com.valvesoftware.Steam/.steam/` -> `~/.steam/`
+     - `io.github.ungoogled_software.ungoogled_chromium/config/chromium/` ->
+       `~/.config/chromium/`
+     - `com.transmissionbt.Transmission/config/transmission/` ->
+       `~/.config/transmission/`
+     - `org.libreoffice.LibreOffice/config/libreoffice/` ->
+       `~/.config/libreoffice/`
+     - `org.videolan.VLC/config/vlc/` -> `~/.config/vlc/`
+     - `com.interversehq.qView/config/qView/` -> `~/.config/qView/`
+     - `com.sleepfiles.OSCAR/config/OSCAR/` -> `~/.config/OSCAR/`
+     - `org.signal.Signal/config/Signal/` -> `~/.config/Signal/`
+   - **Secrets and local state:** `~/.ssh/`, `~/.gnupg/`, `~/.password-store/`,
+     `~/.pki/`, `~/.dvdcss/`, `~/.config/gh/`, `~/.config/rclone/rclone.conf`,
+     `~/.config/git/local.config`, `~/.config/nix/local.conf`,
+     `~/.config/fish/secrets.fish`, `~/.config/emacs/custom.el`,
+     `~/.config/{Bazecor,solaar,qalculate,ghidra,kdeconnect}/`,
+     `~/.local/share/{kwalletd,keyrings,okular,wallpapers,z}/`,
+     `~/.local/share/fish/fish_history`, `~/.bash_history`,
+     `~/.local/share/Anki2/`,
+     `~/.local/share/fcitx5/rime/{*.userdb,user.yaml,sync}`, and agent runtime
+     state (`~/.omp/agent/`, `~/.claude/`, `~/.codex/`,
+     `~/.config/opencode/local.json`, `~/.local/share/opencode/`, excluding Home
+     Manager symlink trees such as `agents/`, `skills/`, and `themes/`).
    - **Optional KDE state:** `~/.config/kwinoutputconfig.json` (restores monitor
      scales, VRR policies, multi-monitor positions, and the PG278QR ICC path
-     once `~/Downloads` is copied) and `~/.config/okularpartrc` (keeps custom
-     `[Reviews]` annotation tools; `plasma-manager` writes only declared keys).
-     Re-pick `~/Pictures/6rIHE2YR.png` as wallpaper after copying `~/Pictures`.
+     once `~/Downloads` is copied), `~/.config/okularpartrc` (keeps custom
+     `[Reviews]` annotation tools; `plasma-manager` writes only declared keys),
+     and `~/.config/arkrc`. Re-pick `~/Pictures/6rIHE2YR.png` as wallpaper after
+     copying `~/Pictures`.
    - **Skip:** `/var/home/nix`, `~/.local/share/nix`, `~/.nix-*`,
      `~/.local/state/{nix,home-manager}`, `~/.local/share/flatpak/`,
      `~/.cache/`, Home Manager symlinks, and `*-bisync-ready` markers.
