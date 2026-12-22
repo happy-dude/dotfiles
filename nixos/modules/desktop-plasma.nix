@@ -4,10 +4,8 @@
 {pkgs, ...}: {
   services = {
     desktopManager.plasma6.enable = true;
-    displayManager.sddm = {
-      enable = true;
-      wayland.enable = true;
-    };
+    displayManager.plasma-login-manager.enable = true;
+    smartd.enable = true;
   };
 
   i18n.inputMethod = {
@@ -25,19 +23,27 @@
 
   # Module-managed for Chromium native messaging host registration (installs no
   # browser package), firewall ports (KDE Connect), and kpmcore polkit rules.
+  # Disable KDE PIM (KMail/Kontact/Merkuro/Akonadi): Thunderbird and aerc own
+  # email on nova.
   programs = {
     chromium = {
       enable = true;
       enablePlasmaBrowserIntegration = true;
     };
+    kde-pim.enable = false;
     kdeconnect.enable = true;
     partition-manager.enable = true;
   };
 
+  environment.plasma6.excludePackages = [
+    pkgs.kdePackages.elisa
+  ];
+
   # Extra KDE tools beyond `plasma6`'s defaults (`okular`, `ark`, `gwenview`,
   # `spectacle`, and `skanpage` come from `plasma6`), plus `gocryptfs` for
-  # `plasma-vault`, English spell-check dictionaries for Sonnet/LibreOffice,
-  # and `vulkan-tools` for KInfoCenter.
+  # `plasma-vault`, `plasma-disks` (with `smartd`) for NVMe SMART health,
+  # English spell-check dictionaries for Sonnet/LibreOffice, and `vulkan-tools`
+  # for KInfoCenter.
   environment.systemPackages = with pkgs; [
     gocryptfs
     hunspellDicts.en_US
@@ -45,9 +51,14 @@
     kdePackages.isoimagewriter
     kdePackages.kamera
     kdePackages.kcalc
+    kdePackages.kcharselect
     kdePackages.kcolorchooser
+    kdePackages.kdialog
+    kdePackages.kfind
+    kdePackages.kio-zeroconf
     kdePackages.krdc
     kdePackages.krfb
+    kdePackages.plasma-disks
     kdePackages.plasma-vault
     vulkan-tools
   ];

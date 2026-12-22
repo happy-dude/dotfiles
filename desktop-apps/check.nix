@@ -75,6 +75,10 @@
         pkg = home.config.programs.neovim.finalPackage;
         id = "org.neovim.nvim.desktop";
       }
+      {
+        pkg = home.config.programs.ghostty.package;
+        id = "com.mitchellh.ghostty.desktop";
+      }
     ];
   in
     lib.concatMapStringsSep "\n" (
@@ -120,6 +124,8 @@
         test "$(mime_default image/png)" = "com.interversehq.qView.desktop"
         test "$(mime_default video/mp4)" = "vlc.desktop"
         test "$(mime_default text/plain)" = "org.neovim.nvim.desktop"
+        test "$(mime_default application/x-terminal-emulator)" = "com.mitchellh.ghostty.desktop"
+        test "$(mime_default x-scheme-handler/terminal)" = "com.mitchellh.ghostty.desktop"
         test "$(mime_default x-scheme-handler/org-protocol)" = "emacs-org-protocol.desktop"
         test "$(mime_default application/x-custom)" = "keep.desktop"
       )

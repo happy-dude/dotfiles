@@ -15,19 +15,30 @@
     files =
       {
         ".config/arkrc" = configFile.arkrc;
+        ".config/baloofilerc" = configFile.baloofilerc;
+        ".config/baloofileinformationrc" = configFile.baloofileinformationrc;
+        ".config/dolphinrc" = configFile.dolphinrc;
+        ".config/emaildefaults" = configFile.emaildefaults;
         ".config/kcminputrc" = configFile.kcminputrc;
         ".config/kdeglobals" = configFile.kdeglobals;
+        ".config/KDE/Sonnet.conf" = configFile."KDE/Sonnet.conf";
+        ".config/ksmserverrc" = configFile.ksmserverrc;
+        ".config/ktrashrc" = configFile.ktrashrc;
+        ".config/kwriterc" = configFile.kwriterc;
         ".config/okularpartrc" = configFile.okularpartrc;
+        "Downloads/.directory" = file."Downloads/.directory";
       }
       // lib.optionalAttrs hasOkular {${flatpakPath} = file.${flatpakPath};};
     # Independent per-profile expectations (do not mirror module conditionals).
     expectedByProfile = {
       schan = {
         inputMethod = "/usr/share/applications/fcitx5-wayland-launcher.desktop";
+        emailClient = "org.mozilla.thunderbird.desktop";
         expectPanels = false;
       };
       "schan@nova" = {
         inputMethod = "/run/current-system/sw/share/applications/fcitx5-wayland-launcher.desktop";
+        emailClient = "thunderbird.desktop";
         expectPanels = true;
         kickoffIcon = "nix-snowflake";
         thunderbird = "applications:thunderbird.desktop";
@@ -54,6 +65,7 @@
     assert (panels != []) == expected.expectPanels;
     assert (!expected.expectPanels) || (kickoffWidget.config.General.icon or null) == expected.kickoffIcon;
     assert (!expected.expectPanels) || lib.elem expected.thunderbird iconTasksWidget.config.General.launchers;
+    assert (!expected.expectPanels) || lib.hasInfix "showPercentage" ((builtins.head panels).extraSettings or "");
     assert accentScript.priority == 2;
     assert accentScript.runAlways == true;
     assert lib.hasInfix "#f86c00" accentScript.text;
@@ -95,6 +107,22 @@
         test "$(kreadconfig6 --file "$PWD/.config/arkrc" --group MainWindow --key StatusBar)" = Disabled
         test "$(kreadconfig6 --file "$PWD/.config/kdeglobals" --group General --key UseSystemBell)" = true
         test "$(kreadconfig6 --file "$PWD/.config/kdeglobals" --group KScreen --key XwaylandClientsScale)" = false
+        test "$(kreadconfig6 --file "$PWD/.config/ksmserverrc" --group General --key loginMode)" = emptySession
+        test "$(kreadconfig6 --file "$PWD/.config/baloofilerc" --group General --key folders)" = "$HOME"
+        test "$(kreadconfig6 --file "$PWD/.config/baloofilerc" --group General --key 'exclude folders')" = "$HOME/sources"
+        test "$(kreadconfig6 --file "$PWD/.config/baloofileinformationrc" --group Show --key 'kfileitem#owner')" = true
+        test "$(kreadconfig6 --file "$PWD/.config/baloofileinformationrc" --group Show --key 'kfileitem#permissions')" = true
+        test "$(kreadconfig6 --file "$PWD/.config/baloofileinformationrc" --group Show --key 'fileName')" = false
+        test "$(kreadconfig6 --file "$PWD/.config/emaildefaults" --group PROFILE_Default --key EmailClient)" = ${lib.escapeShellArg expected.emailClient}
+        test "$(kreadconfig6 --file "$PWD/.config/KDE/Sonnet.conf" --group General --key defaultLanguage)" = en_US
+        test "$(kreadconfig6 --file "$PWD/.config/KDE/Sonnet.conf" --group General --key checkerEnabledByDefault)" = false
+        test "$(kreadconfig6 --file "$PWD/.config/kwriterc" --group General --key 'Show Menu Bar')" = false
+        test "$(kreadconfig6 --file "$PWD/.config/dolphinrc" --group DetailsMode --key PreviewSize)" = 22
+        test "$(kreadconfig6 --file "$PWD/.config/ktrashrc" --group ${lib.escapeShellArg "${config.xdg.dataHome}/Trash"} --key Percent)" = 10
+        test "$(kreadconfig6 --file "$PWD/.config/ktrashrc" --group ${lib.escapeShellArg "${config.xdg.dataHome}/Trash"} --key UseSizeLimit)" = true
+        test "$(kreadconfig6 --file "$PWD/Downloads/.directory" --group Dolphin --key GroupedSorting)" = true
+        test "$(kreadconfig6 --file "$PWD/Downloads/.directory" --group Dolphin --key SortFoldersFirst)" = false
+        test "$(kreadconfig6 --file "$PWD/Downloads/.directory" --group Dolphin --key SortRole)" = modificationtime
         for file in ${lib.escapeShellArgs okularFiles}; do
           okular_key() { kreadconfig6 --file "$PWD/$file" --group "$1" --key "$2"; }
           test "$(okular_key 'Core Performance' MemoryLevel)" = Greedy
