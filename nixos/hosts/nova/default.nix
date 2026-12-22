@@ -13,7 +13,7 @@
   ];
 
   networking.hostName = "nova";
-  time.timeZone = "America/Chicago";
+  time.timeZone = "America/New_York";
   i18n.defaultLocale = "en_US.UTF-8";
 
   # Latest mainline kernel with NixOS's out-of-tree bcachefs module.
