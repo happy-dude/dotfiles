@@ -1,7 +1,11 @@
 # schan's panel, applied where the profile sets managePlasmaPanels.
 # plasma-manager rebuilds plasma-org.kde.plasma.desktop-appletsrc whenever
 # this changes, discarding panel edits made in the session.
-{hasFlatpak}: [
+{
+  hasFlatpak,
+  isNixOS,
+  lib,
+}: [
   {
     location = "bottom";
     floating = true;
@@ -10,18 +14,23 @@
     height = 36;
     widgets = [
       {
-        kickoff = {
-          compactDisplayStyle = true;
-          sortAlphabetically = true;
-          favoritesDisplayMode = "list";
-          showButtonsFor.custom = [
-            "suspend"
-            "hibernate"
-            "reboot"
-            "shutdown"
-          ];
-          settings.General.highlightNewlyInstalledApps = false;
-        };
+        kickoff =
+          {
+            compactDisplayStyle = true;
+            sortAlphabetically = true;
+            favoritesDisplayMode = "list";
+            showButtonsFor.custom = [
+              "suspend"
+              "hibernate"
+              "reboot"
+              "shutdown"
+            ];
+            settings.General.highlightNewlyInstalledApps = false;
+          }
+          // lib.optionalAttrs isNixOS {
+            # Two-tone blue NixOS snowflake from pkgs.nixos-icons.
+            icon = "nix-snowflake";
+          };
       }
       "org.kde.plasma.pager"
       {

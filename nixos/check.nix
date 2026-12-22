@@ -101,6 +101,8 @@
     "nova: environment.systemPackages must include okular (referenced by desktop-apps MIME defaults)"
     ++ lib.optional (!(hasPkg "krdc" cfg.environment.systemPackages && hasPkg "krfb" cfg.environment.systemPackages))
     "nova: environment.systemPackages must include krdc and krfb for VNC/RDP remote desktop"
+    ++ lib.optional (!(hasPkg "nixos-icons" cfg.environment.systemPackages))
+    "nova: environment.systemPackages must include nixos-icons for the nix-snowflake Kickoff icon"
     ++ lib.optional (!(hasPkg "plasma-vault" cfg.environment.systemPackages && hasPkg "gocryptfs" cfg.environment.systemPackages))
     "nova: environment.systemPackages must include gocryptfs alongside plasma-vault"
     ++ lib.optional (missingGroups != [])

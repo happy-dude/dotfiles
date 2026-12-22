@@ -29,11 +29,17 @@
       "schan@nova" = {
         inputMethod = "/run/current-system/sw/share/applications/fcitx5-wayland-launcher.desktop";
         expectPanels = true;
+        kickoffIcon = "nix-snowflake";
         thunderbird = "applications:thunderbird.desktop";
       };
     };
     expected = expectedByProfile.${name} or (throw "plasma/check.nix: add expectations for ${name}");
     inherit (config.programs.plasma) panels;
+    kickoffWidget =
+      lib.findFirst
+      (w: (w.name or null) == "org.kde.plasma.kickoff")
+      (throw "plasma/check.nix: ${name} panel missing org.kde.plasma.kickoff")
+      (builtins.head panels).widgets;
     iconTasksWidget =
       lib.findFirst
       (w: (w.name or null) == "org.kde.plasma.icontasks")
@@ -46,6 +52,7 @@
     assert builtins.hasAttr flatpakPath file == hasOkular;
     assert configFile.kwinrc.Wayland.InputMethod.value == expected.inputMethod;
     assert (panels != []) == expected.expectPanels;
+    assert (!expected.expectPanels) || (kickoffWidget.config.General.icon or null) == expected.kickoffIcon;
     assert (!expected.expectPanels) || lib.elem expected.thunderbird iconTasksWidget.config.General.launchers;
     assert accentScript.priority == 2;
     assert accentScript.runAlways == true;
@@ -100,14 +107,28 @@
       )
     '';
   # Exercise both branches of panels.nix directly outside the per-profile loop.
+  rawPanelWidgets = args: (builtins.head (import ./panels.nix ({inherit lib;} // args))).widgets;
   rawPanelLaunchers = hasFlatpak:
     (lib.findFirst
       (w: w ? iconTasks)
       (throw "plasma/check.nix: panels.nix missing iconTasks widget")
-      (builtins.head (import ./panels.nix {inherit hasFlatpak;})).widgets).iconTasks.launchers;
+      (rawPanelWidgets {
+        inherit hasFlatpak;
+        isNixOS = false;
+      })).iconTasks.launchers;
+  rawPanelKickoff = isNixOS:
+    (lib.findFirst
+      (w: w ? kickoff)
+      (throw "plasma/check.nix: panels.nix missing kickoff widget")
+      (rawPanelWidgets {
+        inherit isNixOS;
+        hasFlatpak = false;
+      })).kickoff;
 in
   assert lib.elem "applications:org.mozilla.thunderbird.desktop" (rawPanelLaunchers true);
-  assert lib.elem "applications:thunderbird.desktop" (rawPanelLaunchers false); {
+  assert lib.elem "applications:thunderbird.desktop" (rawPanelLaunchers false);
+  assert (rawPanelKickoff true).icon == "nix-snowflake";
+  assert !((rawPanelKickoff false) ? icon); {
     plasma-writable-settings = mkCheck {
       name = "plasma-writable-settings";
       tools = [pkgs.kdePackages.kconfig];
