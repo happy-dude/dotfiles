@@ -370,6 +370,11 @@ has no `schan` account) and does not echo characters while typing.
 
 ## First boot after the physical SSD swap
 
+Before booting `nova` from the internal ThinkPad M.2 slots, press **F1** at
+power-on and set **Security -> Secure Boot -> Disabled** (`worldmind`'s BIOS
+`N4EET27W` ships with Secure Boot enabled, and GRUB's `\EFI\BOOT\BOOTX64.EFI` is
+unsigned). Re-enable Secure Boot after hardware bring-up using Lanzaboote below.
+
 Run these steps once `nova` boots natively from the internal ThinkPad M.2 slots:
 
 1. Pull the latest `dotfiles`, remove any stale Kinoite `~/.gnupg/` store links
@@ -405,6 +410,35 @@ Run these steps once `nova` boots natively from the internal ThinkPad M.2 slots:
 3. Proceed to Phase 5 below once `nova` is running on internal SSDs with normal
    thermals to seed `~/box` and arm `rclone-box-bisync.timer` and
    `rclone-box-org-bisync.timer`.
+
+### Optional post-bringup: re-enable Secure Boot with Lanzaboote
+
+Once `nova` runs cleanly on real hardware, you can replace mirrored GRUB with
+`systemd-boot` and signed UKIs via `github:nix-community/lanzaboote/v1.2.0`
+(compatible with NixOS 26.11) without losing dual-ESP redundancy:
+
+1. Add `lanzaboote` to `flake.nix` (`inputs.nixpkgs.follows = "nixpkgs-nixos"`),
+   add `pkgs.sbctl`, and switch `nixos/hosts/nova/hardware.nix` from
+   `boot.loader.grub.*` to `boot.loader.efi.canTouchEfiVariables = true`,
+   `boot.loader.systemd-boot.enable = lib.mkForce false`, and
+   `boot.lanzaboote = { enable = true; pkiBundle = "/var/lib/sbctl"; configurationLimit = 10; extraEfiSysMountPoints = ["/boot-fallback"]; };`.
+   Keep `system.preSwitchChecks.mirroredEspMounted` and skip
+   `measuredBoot.enable` and `autoEnrollKeys` on a dual-ESP layout (Lanzaboote
+   issues #649 and #651).
+2. Generate keys (`sudo sbctl create-keys`), run
+   `sudo nixos-rebuild switch --flake ~/dotfiles#nova`, and confirm both ESPs
+   pass `sudo sbctl verify`.
+3. Reboot into ThinkPad BIOS (**F1 -> Security -> Secure Boot -> Reset to Setup
+   Mode**), boot back into `nova`, and enroll your keys while keeping
+   Microsoft's UEFI/Option-ROM certificates so ThinkPad firmware and the 512 GB
+   Fedora Kinoite rollback SSD keep booting:
+
+   ```fish
+   sudo sbctl enroll-keys --microsoft
+   ```
+
+4. Re-enable **Secure Boot** in BIOS and verify `bootctl status` reports
+   `Secure Boot: enabled (user)` and `sudo sbctl status` reports enabled.
 
 ## Phase 5: Seed Box and arm two-way `bisync`
 
