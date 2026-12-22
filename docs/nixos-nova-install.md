@@ -303,8 +303,8 @@ has no `schan` account) and does not echo characters while typing.
      before creating VM disks.
 4. Connect the ACASIS enclosure holding the 512 GB Kinoite SSD, unlock its LUKS
    volume read-only, and mount `/var/home/schan` read-only (e.g. `/mnt/old`).
-5. Copy personal data and machine-local state with
-   `rsync -aHAX --info=progress2`:
+5. Copy personal data and machine-local state with `rsync -aHA --info=progress2`
+   (omit `-X` so Fedora SELinux xattrs are not copied onto NixOS):
    - **Personal trees:** copy `Downloads`, `Documents` (including `OSCAR_Data`),
      `Pictures`, `Videos`, `Music`, `Dygma`, `sources`, `plum`, `~/.mail/`,
      `~/.wine/`, `~/.renpy/`, and local Git repos into `~/`; copy
@@ -317,7 +317,11 @@ has no `schan` account) and does not echo characters while typing.
      to rebind `installs.ini`.
    - **Flatpak data -> native XDG paths:** copy app state out of
      `/mnt/old/.var/app/<app-id>/` (skipping `cache/` and `.ld.so`):
-     - `org.mozilla.thunderbird/.thunderbird/` -> `~/.thunderbird/`
+     - `org.mozilla.thunderbird/.thunderbird/` -> `~/.thunderbird/` (run
+       `thunderbird -P` once on `nova` to bind `default-release`, and rewrite
+       Kinoite `/var/home/schan/` paths to `/home/schan/` in `prefs.js`, Steam
+       `libraryfolders.vdf`, Okular `docdata/*.xml`, and
+       `~/.local/share/z/data`)
      - `com.valvesoftware.Steam/.local/share/Steam/` -> `~/.local/share/Steam/`
        and `com.valvesoftware.Steam/.steam/` -> `~/.steam/`
      - `io.github.ungoogled_software.ungoogled_chromium/config/chromium/` ->
@@ -328,7 +332,12 @@ has no `schan` account) and does not echo characters while typing.
        `~/.config/libreoffice/`
      - `org.videolan.VLC/config/vlc/` -> `~/.config/vlc/`
      - `com.interversehq.qView/config/qView/` -> `~/.config/qView/`
-     - `com.sleepfiles.OSCAR/config/OSCAR/` -> `~/.config/OSCAR/`
+     - `com.sleepfiles.OSCAR/config/OSCAR_Team/` -> `~/.config/OSCAR_Team/`
+     - `org.kde.okular/data/okular/docdata/` -> `~/.local/share/okular/docdata/`
+     - `org.audacityteam.Audacity/{config,data}/audacity/` ->
+       `~/.config/audacity/` and `~/.local/share/audacity/`
+     - `org.mozilla.vpn/{config/mozilla,data/Mozilla}` -> `~/.config/mozilla/`
+       and `~/.local/share/Mozilla/`
      - `org.signal.Signal/config/Signal/` -> `~/.config/Signal/`
    - **Secrets and local state:** `~/.ssh/`, `~/.gnupg/`, `~/.password-store/`,
      `~/.pki/`, `~/.dvdcss/`, `~/.config/gh/`, `~/.config/rclone/rclone.conf`,
