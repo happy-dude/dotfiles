@@ -106,6 +106,20 @@ in {
     ]
   );
 
+  # Standalone HM Firefox and Firefox Nightly do not search NixOS's
+  # `/run/current-system/sw/lib/mozilla/native-messaging-hosts`; link the
+  # NixOS-owned manifests into `~/.mozilla/native-messaging-hosts` so Plasma
+  # Browser Integration and Mozilla VPN work without duplicating those packages
+  # in the Home Manager closure.
+  home.file = lib.mkIf useNativeApps {
+    ".mozilla/native-messaging-hosts/org.kde.plasma.browser_integration.json".source =
+      config.lib.file.mkOutOfStoreSymlink
+      "/run/current-system/sw/lib/mozilla/native-messaging-hosts/org.kde.plasma.browser_integration.json";
+    ".mozilla/native-messaging-hosts/mozillavpn.json".source =
+      config.lib.file.mkOutOfStoreSymlink
+      "/run/current-system/sw/lib/mozilla/native-messaging-hosts/mozillavpn.json";
+  };
+
   home.activation.registerNativeDesktopMimeDefaults = lib.mkIf useNativeApps (
     lib.hm.dag.entryAfter ["linkGeneration"] (
       lib.concatMapStringsSep "\n" registerMimeCmd mimeDefaults
