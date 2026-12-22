@@ -16,6 +16,18 @@
   time.timeZone = "America/New_York";
   i18n.defaultLocale = "en_US.UTF-8";
 
+  # Software Colemak for both the ThinkPad keyboard and the Dygma Defy (layer 0
+  # emits hardware QWERTY HID codes). earlySetup injects vconsole.conf into
+  # systemd initrd so the encrypted bcachefs passphrase prompt uses Colemak.
+  services.xserver.xkb = {
+    layout = "us";
+    variant = "colemak";
+  };
+  console = {
+    useXkbConfig = true;
+    earlySetup = true;
+  };
+
   # Latest mainline kernel with NixOS's out-of-tree bcachefs module.
   boot = {
     kernelPackages = pkgs.linuxPackages_latest;
@@ -32,7 +44,8 @@
   ];
 
   # ThinkPad P1 Gen 8 hardware: Arc 140T media/compute, SOF + BE201 firmware,
-  # Logitech udev rules (for HM Solaar), fingerprint reader, and thermald.
+  # Logitech udev rules (for HM Solaar), Dygma Defy udev rules (for Bazecor /
+  # AppImage), fingerprint reader, thermald, and Arrow Lake intel-lpmd.
   hardware = {
     enableRedistributableFirmware = true;
     logitech.wireless.enable = true;
@@ -48,7 +61,9 @@
   };
   services = {
     fprintd.enable = true;
+    intel-lpmd.enable = true;
     thermald.enable = true;
+    udev.packages = [pkgs.bazecor];
   };
 
   # Pin UID 1000 to match Fedora Kinoite during migration; set password via

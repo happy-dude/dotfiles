@@ -83,12 +83,24 @@
     "nova: initrd availableKernelModules must include nvme and thunderbolt"
     ++ lib.optional (hasHmProfile && novaHome.dotfiles.profile.hostFcitx && (!cfg.i18n.inputMethod.enable || cfg.i18n.inputMethod.type != "fcitx5" || !cfg.i18n.inputMethod.fcitx5.waylandFrontend || !hasFcitxRime || !hasChineseAddons))
     "nova: ${hmProfileKey} sets hostFcitx = true, so NixOS must own Fcitx 5 Wayland with fcitx5-rime and fcitx5-chinese-addons"
+    ++ lib.optional (cfg.services.xserver.xkb.layout != "us" || cfg.services.xserver.xkb.variant != "colemak")
+    "nova: services.xserver.xkb must configure us(colemak)"
+    ++ lib.optional (!cfg.console.useXkbConfig || !cfg.console.earlySetup)
+    "nova: console.useXkbConfig and console.earlySetup must be enabled for Colemak initrd unlock"
+    ++ lib.optional (!cfg.services.intel-lpmd.enable)
+    "nova: services.intel-lpmd must be enabled for Arrow Lake LP E-core scheduling"
+    ++ lib.optional (!(hasPkg "bazecor" cfg.services.udev.packages))
+    "nova: services.udev.packages must include bazecor for Dygma Defy access"
+    ++ lib.optional (!cfg.programs.appimage.enable || !cfg.programs.appimage.binfmt)
+    "nova: programs.appimage with binfmt must be enabled for AppImage execution"
     ++ lib.optional (hasHmProfile && novaHome.dotfiles.profile.hasSolaar && !cfg.hardware.logitech.wireless.enable)
     "nova: ${hmProfileKey} sets hasSolaar = true, so NixOS must enable hardware.logitech.wireless udev rules"
     ++ lib.optional (cfg.services.avahi.enable && cfg.services.resolved.enable && resolvedMdns != false)
     "nova: services.resolved must set MulticastDNS = false while Avahi owns mDNS"
     ++ lib.optional (!(hasPkg "okular" cfg.environment.systemPackages))
     "nova: environment.systemPackages must include okular (referenced by desktop-apps MIME defaults)"
+    ++ lib.optional (!(hasPkg "krdc" cfg.environment.systemPackages && hasPkg "krfb" cfg.environment.systemPackages))
+    "nova: environment.systemPackages must include krdc and krfb for VNC/RDP remote desktop"
     ++ lib.optional (!(hasPkg "plasma-vault" cfg.environment.systemPackages && hasPkg "gocryptfs" cfg.environment.systemPackages))
     "nova: environment.systemPackages must include gocryptfs alongside plasma-vault"
     ++ lib.optional (missingGroups != [])

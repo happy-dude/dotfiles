@@ -89,10 +89,12 @@ in {
   home.packages = lib.optionals useNativeApps (
     (with pkgs; [
       audacity
+      bazecor
       firefox
       libreoffice-qt
       oscar
       qview
+      signal-desktop
       thunderbird
       transmission_4-qt
       ungoogled-chromium

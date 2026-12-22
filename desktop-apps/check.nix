@@ -8,11 +8,13 @@
   mkCheck = import ../lib/mkCheck.nix {inherit pkgs;};
   expectedApps = [
     "audacity"
+    "bazecor"
     "firefox"
     "firefox-nightly-bin"
     "libreoffice"
     "oscar"
     "qview"
+    "signal-desktop"
     "thunderbird"
     "transmission"
     "ungoogled-chromium"
