@@ -111,8 +111,10 @@
     "nova: programs.kde-pim must be disabled (Thunderbird and aerc own mail)"
     ++ lib.optional (hasPkg "elisa" cfg.environment.systemPackages)
     "nova: elisa must be excluded from environment.systemPackages"
-    ++ lib.optional (!cfg.programs.virt-manager.enable)
-    "nova: programs.virt-manager must be enabled for qemu:///system autoconnect"
+    ++ lib.optional (!cfg.programs.virt-manager.enable || !cfg.virtualisation.libvirtd.qemu.swtpm.enable)
+    "nova: programs.virt-manager and libvirtd.qemu.swtpm must be enabled"
+    ++ lib.optional (!cfg.users.users.schan.autoSubUidGidRange)
+    "nova: users.users.schan.autoSubUidGidRange must be enabled for rootless podman/distrobox"
     ++ lib.optional (!(cfg.programs.chromium.enable && cfg.programs.chromium.enablePlasmaBrowserIntegration && cfg.environment.etc ? "chromium/native-messaging-hosts/org.kde.plasma.browser_integration.json"))
     "nova: programs.chromium.enablePlasmaBrowserIntegration must install Chromium's Plasma native messaging manifest"
     ++ lib.concatMap (
