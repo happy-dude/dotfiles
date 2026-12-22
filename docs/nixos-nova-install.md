@@ -76,7 +76,7 @@ function nova_preflight
   printf '=== User ID ===\n'
   id
   printf '\n=== Block devices ===\n'
-  lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE,MOUNTPOINT
+  lsblk -o NAME,TRAN,SIZE,LOG-SEC,PHY-SEC,MODEL,SERIAL,FSTYPE,MOUNTPOINT
   ls -la /dev/disk/by-id/ | grep -iE 'nvme|wd|sn7100'; or true
   printf '\n=== Firefox profiles ===\n'
   ls -la ~/.mozilla/firefox ~/.config/mozilla/firefox 2>/dev/null; or true
@@ -90,9 +90,22 @@ nova_preflight
 functions -e nova_preflight
 ```
 
-Confirm `id -u` is `1000` (`nova` pins `uid = 1000` for migration ownership). If
+Confirm `id -u` is `1000` (`nova` pins `uid = 1000` for migration ownership),
+and confirm both SN7100 SSDs enumerate with `TRAN=nvme` and `512`-byte logical
+sectors (native PCIe NVMe tunneling, not USB-SCSI or 4K bridge emulation). If
 your Kinoite UID differs, update `nixos/hosts/nova/default.nix`,
 `nixos/check.nix`, and Phase 3.2's `chown` before installing.
+
+Optional firmware check while both SSDs are blank: retail `WD_BLACK SN7100 4TB`
+drives are not on LVFS (`fwupdmgr`), but SanDisk's Dashboard catalog
+(`https://sddashboarddownloads.sandisk.com/wdDashboard/config/devices/lista_devices.xml`)
+publishes `.fluf` updates (for example `7613H0WD` -> `7616H0WD`). Check the
+active version in `/sys/class/nvme/nvme*/firmware_rev` and `nvme fw-log`; when
+flashing over Thunderbolt, use `nvme fw-download` followed by
+`nvme fw-commit --slot=<inactive> --action=3` (live activation without reset,
+supported per `nvme id-ctrl`) instead of `nvme reset`, which can drop the PCIe
+link over a Titan Ridge bridge. Switch on the ACASIS enclosure fan before
+writing large closures.
 
 ## Phase 3: Partition, format, and install
 
@@ -103,6 +116,18 @@ attached:
 ```fish
 sudo dd if=(echo /tmp/nova-installer/iso/*.iso) of=/dev/sdX bs=4M status=progress oflag=sync
 ```
+
+Alternatively, install from an existing Linux host without a USB stick by
+booting `nixosConfigurations.nova-installer.config.system.build.vm` under KVM
+with raw
+`-device nvme,serial=NOVA_DISK0/1,logical_block_size=512,physical_block_size=512`
+passthrough of only the two SN7100s. Enforce the SN7100 model, serial, size, and
+unmounted checks on the host before launching QEMU (inside the guest, QEMU
+reports `QEMU NVMe Ctrl`). Because `build.vm` mounts the host `/nix/store` over
+`virtiofs`, pre-building `nova` (and optionally
+`homeConfigurations."schan@nova"` plus flake inputs) and loading its closure DB
+with `nix-store --load-db` lets `nixos-install --system` and
+`nix copy --no-check-sigs --to /mnt` copy locally without downloading.
 
 ### 3.1 Partition, format, and mount
 
@@ -203,6 +228,8 @@ chown -R 1000:100 /mnt/home/schan/dotfiles
 '
 ```
 
+`passwd schan` must run through `nixos-enter --root /mnt` (the live installer
+has no `schan` account) and does not echo characters while typing.
 `efiInstallAsRemovable = true` and `thunderbolt` in initrd let you test-boot
 `nova` from the ACASIS enclosure before opening the ThinkPad.
 
@@ -280,7 +307,8 @@ chown -R 1000:100 /mnt/home/schan/dotfiles
    `rsync -aHAX --info=progress2`:
    - **Personal trees:** copy `Downloads`, `Documents`, `Pictures`, `Videos`,
      `Music`, and local Git repos into `~/`; copy `/mnt/old/org/` into
-     `~/box/org/`.
+     `~/box/org/` with `--exclude='.dir-locals.el'` so Kinoite's Home Manager
+     store symlink does not overwrite `nova`'s.
    - **Firefox profiles:** `~/.mozilla/firefox/` and/or
      `~/.config/mozilla/firefox/` (or the Flatpak path); close Firefox first,
      skip `~/.cache/mozilla/`, and run `firefox -P` / `firefox-nightly -P` once
