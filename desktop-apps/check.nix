@@ -28,13 +28,21 @@
     missing = lib.filter (app: !(lib.elem app installed)) expectedApps;
     leaked = lib.filter (app: lib.elem app installed) expectedApps;
     hasMimeHook = builtins.hasAttr "registerNativeDesktopMimeDefaults" home.config.home.activation;
+    nativeHostManifests = [
+      ".mozilla/native-messaging-hosts/org.kde.plasma.browser_integration.json"
+      ".mozilla/native-messaging-hosts/mozillavpn.json"
+    ];
+    missingManifests = lib.filter (f: !(builtins.hasAttr f home.config.home.file)) nativeHostManifests;
+    leakedManifests = lib.filter (f: builtins.hasAttr f home.config.home.file) nativeHostManifests;
   in
     if wantNative
     then
       map (app: "${name}: missing native desktop app ${app}") missing
+      ++ map (f: "${name}: missing native messaging manifest ${f}") missingManifests
       ++ lib.optional (!hasMimeHook) "${name}: missing registerNativeDesktopMimeDefaults activation hook"
     else
       map (app: "${name}: native desktop app ${app} leaked onto non-native profile") leaked
+      ++ map (f: "${name}: native messaging manifest ${f} leaked onto non-native profile") leakedManifests
       ++ lib.optional hasMimeHook "${name}: registerNativeDesktopMimeDefaults leaked onto non-native profile";
   problems = lib.concatLists (lib.mapAttrsToList problemsFor homes);
   nativeHomes = lib.filterAttrs (_: home: home.config.dotfiles.profile.isNixOS && !home.config.dotfiles.profile.hasFlatpak) homes;

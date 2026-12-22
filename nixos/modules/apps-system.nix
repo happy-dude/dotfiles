@@ -19,11 +19,16 @@
     binfmt = true;
   };
 
+  programs.gamemode.enable = true;
+
   programs.steam = {
     enable = true;
     remotePlay.openFirewall = false;
     localNetworkGameTransfers.openFirewall = false;
   };
+
+  # Enables virt-manager and configures dconf autoconnect for qemu:///system.
+  programs.virt-manager.enable = true;
 
   services.mozillavpn.enable = true;
 
@@ -37,6 +42,5 @@
 
   environment.systemPackages = with pkgs; [
     distrobox
-    virt-manager
   ];
 }

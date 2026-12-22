@@ -93,6 +93,14 @@
     "nova: services.udev.packages must include bazecor for Dygma Defy access"
     ++ lib.optional (!cfg.programs.appimage.enable || !cfg.programs.appimage.binfmt)
     "nova: programs.appimage with binfmt must be enabled for AppImage execution"
+    ++ lib.optional (!cfg.programs.ssh.startAgent)
+    "nova: programs.ssh.startAgent must be enabled for AddKeysToAgent SSH workflows"
+    ++ lib.optional (!cfg.programs.gamemode.enable)
+    "nova: programs.gamemode must be enabled for Steam"
+    ++ lib.optional (!cfg.programs.virt-manager.enable)
+    "nova: programs.virt-manager must be enabled for qemu:///system autoconnect"
+    ++ lib.optional (!(cfg.programs.chromium.enable && cfg.programs.chromium.enablePlasmaBrowserIntegration && cfg.environment.etc ? "chromium/native-messaging-hosts/org.kde.plasma.browser_integration.json"))
+    "nova: programs.chromium.enablePlasmaBrowserIntegration must install Chromium's Plasma native messaging manifest"
     ++ lib.optional (hasHmProfile && novaHome.dotfiles.profile.hasSolaar && !cfg.hardware.logitech.wireless.enable)
     "nova: ${hmProfileKey} sets hasSolaar = true, so NixOS must enable hardware.logitech.wireless udev rules"
     ++ lib.optional (cfg.services.avahi.enable && cfg.services.resolved.enable && resolvedMdns != false)
@@ -105,6 +113,11 @@
     "nova: environment.systemPackages must include nixos-icons for the nix-snowflake Kickoff icon"
     ++ lib.optional (!(hasPkg "plasma-vault" cfg.environment.systemPackages && hasPkg "gocryptfs" cfg.environment.systemPackages))
     "nova: environment.systemPackages must include gocryptfs alongside plasma-vault"
+    ++ lib.concatMap (
+      pkg:
+        lib.optional (!(hasPkg pkg cfg.environment.systemPackages))
+        "nova: environment.systemPackages must include ${pkg}"
+    ) ["ddcutil" "exfatprogs" "hunspell-dict-en-us-wordlist" "libva-utils" "ntfs3g" "vulkan-tools"]
     ++ lib.optional (missingGroups != [])
     "nova: user schan missing required groups: ${lib.concatStringsSep ", " missingGroups}"
     ++ lib.concatMap (

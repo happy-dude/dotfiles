@@ -65,6 +65,7 @@
   programs = {
     fish.enable = true;
     nix-ld.enable = true;
+    ssh.startAgent = true;
   };
 
   # Nix 2.30+ defaults `build-dir` to `/nix/var/nix/builds` (on disk, off tmpfs
@@ -87,8 +88,12 @@
 
   environment.systemPackages = with pkgs; [
     bcachefs-tools
+    ddcutil
     efibootmgr
+    exfatprogs
     git
+    libva-utils
+    ntfs3g
     nvme-cli
     pciutils
     usbutils

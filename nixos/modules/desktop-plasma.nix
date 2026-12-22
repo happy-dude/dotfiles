@@ -23,17 +23,24 @@
     };
   };
 
-  # Module-managed for firewall ports (KDE Connect) and kpmcore polkit rules.
+  # Module-managed for Chromium native messaging host registration (installs no
+  # browser package), firewall ports (KDE Connect), and kpmcore polkit rules.
   programs = {
+    chromium = {
+      enable = true;
+      enablePlasmaBrowserIntegration = true;
+    };
     kdeconnect.enable = true;
     partition-manager.enable = true;
   };
 
   # Extra KDE tools beyond `plasma6`'s defaults (`okular`, `ark`, `gwenview`,
   # `spectacle`, and `skanpage` come from `plasma6`), plus `gocryptfs` for
-  # `plasma-vault` and `vulkan-tools` for KInfoCenter.
+  # `plasma-vault`, English spell-check dictionaries for Sonnet/LibreOffice,
+  # and `vulkan-tools` for KInfoCenter.
   environment.systemPackages = with pkgs; [
     gocryptfs
+    hunspellDicts.en_US
     kdePackages.filelight
     kdePackages.isoimagewriter
     kdePackages.kamera
