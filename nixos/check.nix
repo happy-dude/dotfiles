@@ -97,10 +97,23 @@
     "nova: programs.ssh.startAgent must be enabled for AddKeysToAgent SSH workflows"
     ++ lib.optional (!cfg.programs.gamemode.enable)
     "nova: programs.gamemode must be enabled for Steam"
+    ++ lib.optional (!cfg.services.displayManager.plasma-login-manager.enable || cfg.services.displayManager.sddm.enable)
+    "nova: display manager must use plasma-login-manager (not sddm)"
+    ++ lib.optional (!cfg.services.smartd.enable)
+    "nova: services.smartd must be enabled alongside kdePackages.plasma-disks"
+    ++ lib.optional cfg.programs.kde-pim.enable
+    "nova: programs.kde-pim must be disabled (Thunderbird and aerc own mail)"
+    ++ lib.optional (hasPkg "elisa" cfg.environment.systemPackages)
+    "nova: elisa must be excluded from environment.systemPackages"
     ++ lib.optional (!cfg.programs.virt-manager.enable)
     "nova: programs.virt-manager must be enabled for qemu:///system autoconnect"
     ++ lib.optional (!(cfg.programs.chromium.enable && cfg.programs.chromium.enablePlasmaBrowserIntegration && cfg.environment.etc ? "chromium/native-messaging-hosts/org.kde.plasma.browser_integration.json"))
     "nova: programs.chromium.enablePlasmaBrowserIntegration must install Chromium's Plasma native messaging manifest"
+    ++ lib.concatMap (
+      plugin:
+        lib.optional (!(hasPkg plugin cfg.networking.networkmanager.plugins))
+        "nova: networking.networkmanager.plugins must include ${plugin}"
+    ) ["NetworkManager-openconnect" "NetworkManager-openvpn"]
     ++ lib.optional (hasHmProfile && novaHome.dotfiles.profile.hasSolaar && !cfg.hardware.logitech.wireless.enable)
     "nova: ${hmProfileKey} sets hasSolaar = true, so NixOS must enable hardware.logitech.wireless udev rules"
     ++ lib.optional (cfg.services.avahi.enable && cfg.services.resolved.enable && resolvedMdns != false)
@@ -117,7 +130,19 @@
       pkg:
         lib.optional (!(hasPkg pkg cfg.environment.systemPackages))
         "nova: environment.systemPackages must include ${pkg}"
-    ) ["ddcutil" "exfatprogs" "hunspell-dict-en-us-wordlist" "libva-utils" "ntfs3g" "vulkan-tools"]
+    ) [
+      "ddcutil"
+      "exfatprogs"
+      "hunspell-dict-en-us-wordlist"
+      "kcharselect"
+      "kdialog"
+      "kfind"
+      "kio-zeroconf"
+      "libva-utils"
+      "ntfs3g"
+      "plasma-disks"
+      "vulkan-tools"
+    ]
     ++ lib.optional (missingGroups != [])
     "nova: user schan missing required groups: ${lib.concatStringsSep ", " missingGroups}"
     ++ lib.concatMap (

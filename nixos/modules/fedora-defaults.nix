@@ -2,7 +2,13 @@
 # updates, memory responsiveness, and Nix daemon settings.
 {pkgs, ...}: {
   networking = {
-    networkmanager.enable = true;
+    networkmanager = {
+      enable = true;
+      plugins = with pkgs; [
+        networkmanager-openconnect
+        networkmanager-openvpn
+      ];
+    };
     firewall.enable = true;
   };
 

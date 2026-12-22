@@ -79,6 +79,13 @@
         "text/x-cmake"
       ];
     }
+    {
+      desktop = "com.mitchellh.ghostty.desktop";
+      types = [
+        "application/x-terminal-emulator"
+        "x-scheme-handler/terminal"
+      ];
+    }
   ];
   registerMimeCmd = entry: ''
     $DRY_RUN_CMD ${pkgs.xdg-utils}/bin/xdg-mime default \

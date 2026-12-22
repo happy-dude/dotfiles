@@ -150,6 +150,8 @@ in {
         runAlways = true;
       };
 
+      session.sessionRestore.restoreOpenApplicationsOnLogin = "startWithEmptySession";
+
       input.keyboard = {
         numlockOnStartup = "on";
         layouts = [
@@ -319,7 +321,10 @@ in {
         };
 
         dolphinrc = {
-          DetailsMode.IconSize = 22;
+          DetailsMode = {
+            IconSize = 22;
+            PreviewSize = 22;
+          };
           # Folders keep their own view settings, so Downloads can sort
           # differently from the global view declared in dataFile below.
           General.GlobalViewProps = false;
@@ -378,6 +383,105 @@ in {
         };
 
         plasma-localerc.Formats.LANG = "en_US.UTF-8";
+
+        # Index `$HOME` (including `~/box` and `~/Downloads`), excluding
+        # `~/sources` where source trees and Git repositories pollute results.
+        baloofilerc.General = {
+          folders = {
+            value = "$HOME";
+            shellExpand = true;
+          };
+          "exclude folders" = {
+            value = "$HOME/sources";
+            shellExpand = true;
+          };
+        };
+
+        # Dolphin Information Panel metadata fields: show only ownership and
+        # permissions, hiding EXIF/media/tag clutter.
+        baloofileinformationrc = {
+          Misc.version = 13;
+          Show = {
+            channels = false;
+            comment = false;
+            contentCreated = false;
+            contentSize = false;
+            created = false;
+            depends = false;
+            embeddedRating = false;
+            fileName = false;
+            fileSize = false;
+            height = false;
+            "kfileitem#group" = true;
+            "kfileitem#owner" = true;
+            "kfileitem#permissions" = true;
+            lastModified = false;
+            lyrics = false;
+            mimeType = false;
+            photoGpsLatitude = false;
+            photoGpsLongitude = false;
+            photoMeteringMode = false;
+            photoPixelXDimension = false;
+            photoPixelYDimension = false;
+            photoSaturation = false;
+            photoSharpness = false;
+            photoWhiteBalance = false;
+            rating = false;
+            replayGainAlbumGain = false;
+            replayGainAlbumPeak = false;
+            replayGainTrackGain = false;
+            replayGainTrackPeak = false;
+            tags = false;
+            url = false;
+            userComment = false;
+            width = false;
+          };
+        };
+
+        # KDE componentchooser default mail client (alongside `mimeapps.list`).
+        emaildefaults = {
+          Defaults.Profile = "Default";
+          PROFILE_Default = {
+            EmailClient = {
+              value =
+                if profile.hasFlatpak
+                then "org.mozilla.thunderbird.desktop"
+                else "thunderbird.desktop";
+              shellExpand = true;
+            };
+            ServerType = "";
+            TerminalClient = false;
+          };
+        };
+
+        "KDE/Sonnet.conf".General = {
+          autodetectLanguage = true;
+          backgroundCheckerEnabled = true;
+          checkUppercase = true;
+          checkerEnabledByDefault = false;
+          defaultClient = "";
+          defaultLanguage = "en_US";
+          preferredLanguages = "en_US";
+          skipRunTogether = true;
+        };
+
+        kwriterc.General = {
+          "Days Meta Infos" = 30;
+          "Save Meta Infos" = true;
+          "Show Full Path in Title" = false;
+          "Show Menu Bar" = false;
+          "Show Status Bar" = true;
+          "Show Tab Bar" = true;
+          "Show Url Nav Bar" = false;
+        };
+
+        ktrashrc.${lib.replaceStrings ["/"] ["\\/"] "${config.xdg.dataHome}/Trash"} = {
+          Days = 7;
+          LimitReachedAction = 0;
+          Percent = 10;
+          UseSizeLimit = true;
+          UseTimeLimit = false;
+        };
       };
 
       # Flatpak gives Okular its own XDG_CONFIG_HOME. As with the native
@@ -392,7 +496,10 @@ in {
       dataFile."dolphin/view_properties/global/.directory" = dolphinView;
       file."Downloads/.directory" = lib.recursiveUpdate dolphinView {
         Dolphin = {
-          SortRole = "creationtime";
+          GroupRole = "type";
+          GroupedSorting = true;
+          SortFoldersFirst = false;
+          SortRole = "modificationtime";
           SortOrder = 1; # newest first
         };
       };
