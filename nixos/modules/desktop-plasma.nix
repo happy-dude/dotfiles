@@ -39,6 +39,8 @@
     kdePackages.kamera
     kdePackages.kcalc
     kdePackages.kcolorchooser
+    kdePackages.krdc
+    kdePackages.krfb
     kdePackages.plasma-vault
     vulkan-tools
   ];

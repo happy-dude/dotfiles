@@ -14,6 +14,11 @@
       "steam-unwrapped"
     ];
 
+  programs.appimage = {
+    enable = true;
+    binfmt = true;
+  };
+
   programs.steam = {
     enable = true;
     remotePlay.openFirewall = false;
