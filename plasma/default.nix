@@ -130,7 +130,8 @@ in {
       immutableByDefault = false;
 
       panels = lib.optionals profile.managePlasmaPanels (import ./panels.nix {
-        inherit (profile) hasFlatpak;
+        inherit lib;
+        inherit (profile) hasFlatpak isNixOS;
       });
 
       # Plasma copies these to GTK itself (settings.ini and
