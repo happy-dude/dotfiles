@@ -6,18 +6,18 @@ The existing 512 GB Fedora Kinoite SSD stays untouched as a cold rollback.
 
 ## Layout
 
-| Layer        | Choice                                                                                                     |
-| ------------ | ---------------------------------------------------------------------------------------------------------- |
-| Host OS      | NixOS 26.11 (`nixpkgs-nixos`), `nixosConfigurations.nova`                                                  |
-| Installer    | `nixosConfigurations.nova-installer` (custom live ISO with out-of-tree `bcachefs`)                         |
-| Kernel       | `pkgs.linuxPackages_latest` + NixOS `bcachefs` module                                                      |
-| User profile | Standalone Home Manager (`nixpkgs-unstable`), `homeConfigurations."schan@nova"`                            |
-| Storage      | Two 4 TB SN7100s in one `--encrypted` bcachefs pool (`metadata_replicas=2`, `data_replicas=2` default)     |
-| Bootloader   | Two 2 GiB FAT32 ESPs (`/boot`, `/boot-fallback`), GRUB `mirroredBoots`, `efiInstallAsRemovable`, `nofail`  |
-| Recovery     | GRUB `degraded` specialisation (adds `degraded=very` to `/` options in initrd fstab)                       |
-| Desktop      | Plasma 6 Wayland, SDDM Wayland, PipeWire, host Fcitx 5 + HM Rime, `thermald`, `boltd`, `i2c`, `sane`       |
-| Apps         | Native NixOS (`steam`, `mozillavpn`, KDE apps) + native HM (`firefox`, `firefox-nightly`, `zoom-us`, etc.) |
-| Box sync     | Fast `~/org` (`~/org -> ~/box/org`) + hourly disjoint `~/box` (`- /org/`), `box-bisync`                    |
+| Layer        | Choice                                                                                                                       |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| Host OS      | NixOS 26.11 (`nixpkgs-nixos`), `nixosConfigurations.nova`                                                                    |
+| Installer    | `nixosConfigurations.nova-installer` (custom live ISO with out-of-tree `bcachefs`)                                           |
+| Kernel       | `pkgs.linuxPackages_latest` + NixOS `bcachefs` module                                                                        |
+| User profile | Standalone Home Manager (`nixpkgs-unstable`), `homeConfigurations."schan@nova"`                                              |
+| Storage      | Two 4 TB SN7100s in one `--encrypted` bcachefs pool (`metadata_replicas=2`, `data_replicas=2` default)                       |
+| Bootloader   | Two 2 GiB FAT32 ESPs (`/boot`, `/boot-fallback`), GRUB `mirroredBoots`, `efiInstallAsRemovable`, `nofail`                    |
+| Recovery     | GRUB `degraded` specialisation (adds `degraded=very` to `/` options in initrd fstab)                                         |
+| Desktop      | Plasma 6 Wayland, `plasma-login-manager`, PipeWire, host Fcitx 5 + HM Rime, `thermald`, `intel-lpmd`, `boltd`, `i2c`, `sane` |
+| Apps         | Native NixOS (`steam`, `mozillavpn`, KDE apps) + native HM (`firefox`, `firefox-nightly`, `zoom-us`, etc.)                   |
+| Box sync     | Fast `~/org` (`~/org -> ~/box/org`) + hourly disjoint `~/box` (`- /org/`), `box-bisync`                                      |
 
 ## Phase 1: Rehearse in QEMU
 
@@ -312,16 +312,21 @@ has no `schan` account) and does not echo characters while typing.
      copy `/mnt/old/org/` into `~/box/org/` with `--exclude='.dir-locals.el'` so
      Kinoite's Home Manager store symlink does not overwrite `nova`'s.
    - **Firefox profiles:** `~/.mozilla/firefox/` and/or
-     `~/.config/mozilla/firefox/` (or the Flatpak path); close Firefox first,
-     skip `~/.cache/mozilla/`, and run `firefox -P` / `firefox-nightly -P` once
-     to rebind `installs.ini`.
+     `~/.config/mozilla/firefox/` (or the Flatpak path); close Firefox first and
+     skip `~/.cache/mozilla/`. Nixpkgs wraps `firefox`, `firefox-nightly`, and
+     `thunderbird` with `MOZ_LEGACY_PROFILES=1`, which ignores `[Install*]` in
+     `installs.ini` and opens whichever profile carries `Default=1` in
+     `profiles.ini`. Move `Default=1` in `~/.mozilla/firefox/profiles.ini` to
+     the active Nightly profile (`bzpsjv0b.default-nightly`) and pass
+     `firefox -P default-release` when launching stable Firefox.
    - **Flatpak data -> native XDG paths:** copy app state out of
      `/mnt/old/.var/app/<app-id>/` (skipping `cache/` and `.ld.so`):
-     - `org.mozilla.thunderbird/.thunderbird/` -> `~/.thunderbird/` (run
-       `thunderbird -P` once on `nova` to bind `default-release`, and rewrite
+     - `org.mozilla.thunderbird/.thunderbird/` -> `~/.thunderbird/` (move
+       `Default=1` in `~/.thunderbird/profiles.ini` to the active
+       `default-release` profile because of `MOZ_LEGACY_PROFILES=1`, and rewrite
        Kinoite `/var/home/schan/` paths to `/home/schan/` in `prefs.js`, Steam
-       `libraryfolders.vdf`, Okular `docdata/*.xml`, and
-       `~/.local/share/z/data`)
+       `libraryfolders.vdf`, Okular `docdata/*.xml`, Wine `.desktop` files under
+       `~/.local/share/applications/wine/`, and `~/.local/share/z/data`)
      - `com.valvesoftware.Steam/.local/share/Steam/` -> `~/.local/share/Steam/`
        and `com.valvesoftware.Steam/.steam/` -> `~/.steam/`
      - `io.github.ungoogled_software.ungoogled_chromium/config/chromium/` ->
@@ -362,6 +367,44 @@ has no `schan` account) and does not echo characters while typing.
      `~/.cache/`, Home Manager symlinks, and `*-bisync-ready` markers.
 6. Unmount and keep the 512 GB Kinoite SSD untouched as a cold rollback for 2–4
    weeks.
+
+## First boot after the physical SSD swap
+
+Run these steps once `nova` boots natively from the internal ThinkPad M.2 slots:
+
+1. Pull the latest `dotfiles`, remove any stale Kinoite `~/.gnupg/` store links
+   copied from `worldmind`, and switch both NixOS and Home Manager:
+
+   ```fish
+   cd ~/dotfiles; and git pull --ff-only
+   for f in ~/.gnupg/gpg.conf ~/.gnupg/gpg-agent.conf
+     if test -L $f; and not test -e $f
+       rm $f
+     end
+   end
+   sudo nixos-rebuild switch --flake ~/dotfiles#nova --show-trace --no-update-lock-file
+   home-manager switch --flake ~/dotfiles --show-trace --no-update-lock-file
+   ```
+
+2. Verify hardware bring-up on the ThinkPad P1 Gen 8:
+   - Display/GPU: `vainfo` (Intel iHD VA-API), `vulkaninfo --summary`,
+     `ddcutil detect` (external monitors), and confirm OLED 3200×2000 VRR + 125%
+     scaling.
+   - Audio/cameras/wireless: `wpctl status` (SOF speakers/mics + cameras), Wi-Fi
+     7 BE201, Bluetooth 5.4, and `fprintd-enroll` (Synaptics `06cb:00f9` —
+     lockscreen/`sudo`/`polkit-1` use fingerprint while `plasmalogin` uses
+     password so KWallet auto-unlocks).
+   - Apps: verify Firefox Nightly opens `bzpsjv0b.default-nightly`, Thunderbird
+     opens `rb709rf3.default-release`, Plasma Browser Integration + Mozilla VPN
+     native messaging hosts connect, Chromium/Bazecor/Signal run natively on
+     Wayland (`NIXOS_OZONE_WL=1`), and re-pick `~/Pictures/6rIHE2YR.png` as
+     desktop wallpaper if panel creation reset it.
+   - Verify native Zoom (`zoom`) on Wayland and Fcitx 5 input; wrap with
+     `QT_QPA_PLATFORM=wayland` / `QT_IM_MODULE=fcitx` only if it falls back to
+     XWayland.
+3. Proceed to Phase 5 below once `nova` is running on internal SSDs with normal
+   thermals to seed `~/box` and arm `rclone-box-bisync.timer` and
+   `rclone-box-org-bisync.timer`.
 
 ## Phase 5: Seed Box and arm two-way `bisync`
 

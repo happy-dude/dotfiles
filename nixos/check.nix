@@ -99,6 +99,12 @@
     "nova: programs.gamemode must be enabled for Steam"
     ++ lib.optional (!cfg.services.displayManager.plasma-login-manager.enable || cfg.services.displayManager.sddm.enable)
     "nova: display manager must use plasma-login-manager (not sddm)"
+    ++ lib.optional (cfg.security.pam.services.login.fprintAuth || !cfg.security.pam.services."kde-fingerprint".fprintAuth || !cfg.security.pam.services.sudo.fprintAuth || !cfg.security.pam.services."polkit-1".fprintAuth)
+    "nova: PAM must keep login.fprintAuth disabled (so plasmalogin unlocks KWallet) while kde-fingerprint, sudo, and polkit-1 keep fprintAuth enabled"
+    ++ lib.optional ((cfg.environment.sessionVariables.NIXOS_OZONE_WL or null) != "1" || (cfg.environment.sessionVariables.ELECTRON_OZONE_PLATFORM_HINT or null) != "auto")
+    "nova: environment.sessionVariables must set NIXOS_OZONE_WL=1 and ELECTRON_OZONE_PLATFORM_HINT=auto for native Wayland Chromium/Electron"
+    ++ lib.optional (!(hasPkg "intel-media-driver" cfg.hardware.graphics.extraPackages32))
+    "nova: hardware.graphics.extraPackages32 must include intel-media-driver for 32-bit Steam/Wine VA-API"
     ++ lib.optional (!cfg.services.smartd.enable)
     "nova: services.smartd must be enabled alongside kdePackages.plasma-disks"
     ++ lib.optional cfg.programs.kde-pim.enable
@@ -138,6 +144,7 @@
       "kdialog"
       "kfind"
       "kio-zeroconf"
+      "libcanberra"
       "libva-utils"
       "ntfs3g"
       "plasma-disks"

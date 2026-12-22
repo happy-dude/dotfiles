@@ -8,6 +8,19 @@
     smartd.enable = true;
   };
 
+  # `plasmalogin` inherits `login` PAM rules. Disable fingerprint auth on
+  # `login` (matching Fedora's `password-auth`) so password login unlocks
+  # KWallet cleanly without blocking on `pam_fprintd`, while `kde-fingerprint`
+  # (lockscreen), `sudo`, and `polkit-1` keep fingerprint auth enabled.
+  security.pam.services.login.fprintAuth = false;
+
+  # Run Chromium and Electron apps (Ungoogled Chromium, Bazecor, Signal) on
+  # native Wayland for crisp fractional scaling and Wayland Fcitx 5 IME.
+  environment.sessionVariables = {
+    ELECTRON_OZONE_PLATFORM_HINT = "auto";
+    NIXOS_OZONE_WL = "1";
+  };
+
   i18n.inputMethod = {
     enable = true;
     type = "fcitx5";
@@ -42,6 +55,7 @@
   # Extra KDE tools beyond `plasma6`'s defaults (`okular`, `ark`, `gwenview`,
   # `spectacle`, and `skanpage` come from `plasma6`), plus `gocryptfs` for
   # `plasma-vault`, `plasma-disks` (with `smartd`) for NVMe SMART health,
+  # `libcanberra-gtk3` (`canberra-gtk-play` for Transmission completion sounds),
   # English spell-check dictionaries for Sonnet/LibreOffice, and `vulkan-tools`
   # for KInfoCenter.
   environment.systemPackages = with pkgs; [
@@ -60,6 +74,7 @@
     kdePackages.krfb
     kdePackages.plasma-disks
     kdePackages.plasma-vault
+    libcanberra-gtk3
     vulkan-tools
   ];
 }
