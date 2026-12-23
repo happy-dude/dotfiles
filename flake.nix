@@ -41,8 +41,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Use KDE's official GitHub mirror; invent.kde.org returns HTTP 403 to
+    # GitHub Actions runners on git+https clones.
     kwi_src = {
-      url = "git+https://invent.kde.org/utilities/kwi.git?ref=master";
+      url = "github:KDE/kwi/master";
       flake = false;
     };
 

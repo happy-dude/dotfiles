@@ -244,18 +244,18 @@
     "kwi_src": {
       "flake": false,
       "locked": {
-        "lastModified": 1797910537,
-        "narHash": "sha256-eUj/oaxhwD2opC1B95/s+H5qRJMZwoaEDDoXeUxI8U0=",
-        "ref": "master",
-        "rev": "ec9524d18ac5e87ad22b3e6bbf439d60d9a7f6d2",
-        "revCount": 308,
-        "type": "git",
-        "url": "https://invent.kde.org/utilities/kwi.git"
+        "lastModified": 1797994266,
+        "narHash": "sha256-/oQ97JsM6xGhkZxgFLVCy1nUs3gI1a9wmBJuWlIwfwk=",
+        "owner": "KDE",
+        "repo": "kwi",
+        "rev": "64f42cb4792a5ba1855fcbe304f7472f78369cc7",
+        "type": "github"
       },
       "original": {
+        "owner": "KDE",
         "ref": "master",
-        "type": "git",
-        "url": "https://invent.kde.org/utilities/kwi.git"
+        "repo": "kwi",
+        "type": "github"
       }
     },
     "lib-aggregate": {
