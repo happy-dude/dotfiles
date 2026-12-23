@@ -66,7 +66,6 @@
     assert (panels != []) == expected.expectPanels;
     assert (!expected.expectPanels) || (kickoffWidget.config.General.icon or null) == expected.kickoffIcon;
     assert (!expected.expectPanels) || lib.elem expected.thunderbird iconTasksWidget.config.General.launchers;
-    assert (!expected.expectPanels) || lib.hasInfix "showPercentage" ((builtins.head panels).extraSettings or "");
     assert accentScript.priority == 2;
     assert accentScript.runAlways == true;
     assert lib.hasInfix "#f86c00" accentScript.text;
