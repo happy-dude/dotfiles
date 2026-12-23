@@ -38,18 +38,30 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Free runner disk space
-        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
+      - name: Prepare runner memory and disk headroom
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/.ghcup
+          if [ "$(df -BG --output=avail / | tail -n1 | tr -dc '0-9')" -lt 60 ]; then
+            sudo rm -rf /usr/local/lib/android
+          fi
+          sudo fallocate -l 8G /swapfile-ci
+          sudo chmod 600 /swapfile-ci
+          sudo mkswap /swapfile-ci
+          sudo swapon /swapfile-ci
+          df -h /
+          free -h
+          swapon --show
 
       - name: Install Nix
         uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
-          # Serialize concurrent Nix builds so cold ghostty and libghostty-vt
-          # Zig builds do not link simultaneously and OOM 16 GB runners.
+          # Cap concurrency at 4 threads total (2 jobs x 2 cores) so hundreds
+          # of single-threaded Emacs and Neovim plugin builds finish quickly
+          # without letting heavy Zig/C++ linkers starve the runner agent.
           extra_nix_config: |
-            max-jobs = 1
-            cores = 0
+            max-jobs = 2
+            cores = 2
 
       - name: Restore the Nix store
         uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
@@ -63,6 +75,64 @@ jobs:
           purge-prefixes: nix-${{ runner.os }}-
           purge-created: 0
           purge-primary-key: never
+
+      # Pre-build and GC-root uncached source packages (~6.2 GB combined) so
+      # cache-nix-action's 8G store GC keeps them instead of evicting unrooted
+      # leaves before saving. Build Ghostty alone first (3 cores, leaving one
+      # core for the runner) so Ghostty and libghostty-vt never link together.
+      - name: Build and pin uncached source packages
+        run: |
+          gcroot_dir="${RUNNER_TEMP}/ci-gcroots"
+          mkdir -p "$gcroot_dir"
+
+          ghostty_raw=$(
+            nix eval --no-update-lock-file --raw .#homeConfigurations --apply '
+              h: let
+                g = h."schan@nova".config.programs.ghostty.package;
+                gs = h.schan.config.programs.ghostty.package;
+              in builtins.concatStringsSep "\n" [
+                (g.drvPath + "^out")
+                (g.terminfo.drvPath + "^terminfo")
+                (g.shell_integration.drvPath + "^shell_integration")
+                (g.vim.drvPath + "^vim")
+                (gs.drvPath + "^out")
+              ]
+            '
+          )
+          mapfile -t ghostty_drvs <<< "$ghostty_raw"
+          nix build --no-update-lock-file --max-jobs 1 --cores 3 \
+            --out-link "${gcroot_dir}/ghostty" "${ghostty_drvs[@]}"
+
+          source_raw=$(
+            nix eval --no-update-lock-file --raw .#homeConfigurations --apply '
+              h: let
+                nova = h."schan@nova".config;
+                schan = h.schan.config;
+                findKwi = cfg:
+                  builtins.head (builtins.filter (
+                    p: (p.pname or (builtins.parseDrvName (p.name or "")).name) == "kwi"
+                  ) cfg.home.packages);
+                parsersDrv = builtins.head (builtins.attrNames (
+                  builtins.getContext (toString nova.xdg.dataFile."nvim/site/parser".source)
+                ));
+                pluginsDrv = builtins.head (builtins.attrNames (
+                  builtins.getContext (
+                    toString (builtins.getAttr (nova.home.homeDirectory + "/.local/share/nvim/site/pack/hm") nova.home.file).source
+                  )
+                ));
+              in builtins.concatStringsSep "\n" [
+                ((findKwi nova).drvPath + "^out")
+                ((findKwi schan).drvPath + "^out")
+                (nova.programs.neovim.finalPackage.drvPath + "^out")
+                (parsersDrv + "^out")
+                (pluginsDrv + "^out")
+                (nova.programs.emacs.finalPackage.drvPath + "^out")
+              ]
+            '
+          )
+          mapfile -t source_drvs <<< "$source_raw"
+          nix build --no-update-lock-file \
+            --out-link "${gcroot_dir}/source" "${source_drvs[@]}"
 
       - name: Run flake checks
         run: nix flake check --show-trace --no-update-lock-file
