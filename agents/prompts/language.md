@@ -96,11 +96,20 @@ a claim when that did not happen. Keep enough context for another reader to
 reproduce or verify the issue, and protect private information in examples.
 
 When drafting or rewriting text that the user will post or commit under their
-own name, do not write "I" for your own investigation, checks, or opinions.
-State the finding and its basis ("Skia follows the standalone-SVG model, as the
-patch does", not "I still think the standalone-SVG model is better"), and name a
-gap impersonally ("CoreText was not checked"). Keep the first person for what
-the user did, wrote, or offers to do, such as an assistance disclosure line, and
+own name, follow the owner's voice in `~/dotfiles/AGENTS.md` (with examples in
+`~/dotfiles/docs/software-design.md#owner-voice-examples`): lead with the
+conclusion, symptom, or upstream change before walking the trace step by step
+(hex beside decimal when both help); match length to complexity (1–4 plain lines
+or short grouped bullets for routine commits, docs, and ticket updates); write
+for the next reader (state loaded definitions up front, report dead ends and
+unreliable tools beside what worked, and decline to opine outside firsthand
+evidence); and use everyday verbs, natural contractions, and brief parenthetical
+caveats instead of academic openers or filler. Never write "I" for your own
+investigation, checks, or opinions — the owner's name signs that text. State the
+finding and its basis ("Skia follows the standalone-SVG model, as the patch
+does", not "I still think the standalone-SVG model is better"), and name a gap
+impersonally ("CoreText was not checked"). Keep the first person for what the
+user did, wrote, or offers to do, such as an assistance disclosure line, and
 keep it when editing the user's own prose.
 
 ## Confidence labels
