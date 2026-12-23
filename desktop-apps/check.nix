@@ -79,6 +79,10 @@
         pkg = home.config.programs.ghostty.package;
         id = "com.mitchellh.ghostty.desktop";
       }
+      {
+        pkg = pkgByName "zoom";
+        id = "Zoom.desktop";
+      }
     ];
   in
     lib.concatMapStringsSep "\n" (
@@ -89,6 +93,13 @@
     expectedDesktops;
   mimeTestFor = name: home: ''
     ${hmDesktopChecksFor name home}
+    zoom_pkg=${lib.escapeShellArg (lib.findFirst
+      (p: lib.getName p == "zoom")
+      (throw "desktop-apps/check.nix: ${name} missing zoom")
+      home.config.home.packages)}
+    grep -q "QT_QPA_PLATFORM" "$zoom_pkg/bin/zoom"
+    grep -q "QT_IM_MODULE" "$zoom_pkg/bin/zoom"
+    grep -q "xwayland=false" "$zoom_pkg/bin/zoom"
     # Stub kbuildsycoca6 so the Plasma 6 xdg-mime branch runs offline cleanly.
     mkdir -p "$TMPDIR/kde-bin"
     printf '#!/bin/sh\nexit 0\n' >"$TMPDIR/kde-bin/kbuildsycoca6"
