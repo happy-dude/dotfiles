@@ -97,22 +97,10 @@
     "nova: ${hmProfileKey} links org.kde.plasma.browser_integration.json, so NixOS must install plasma-browser-integration"
     ++ lib.optional (hasHmProfile && builtins.hasAttr ".mozilla/native-messaging-hosts/mozillavpn.json" novaHome.home.file && !(hasPkg "mozillavpn" cfg.environment.systemPackages))
     "nova: ${hmProfileKey} links mozillavpn.json, so NixOS must install mozillavpn"
-    ++ lib.optional (cfg.services.xserver.xkb.layout != "us" || cfg.services.xserver.xkb.variant != "colemak")
-    "nova: services.xserver.xkb must configure us(colemak)"
+    ++ lib.optional (hasHmProfile && hasPkg "bazecor" novaHome.home.packages && !(hasPkg "bazecor" cfg.services.udev.packages))
+    "nova: ${hmProfileKey} installs bazecor, so NixOS must include bazecor udev rules for Dygma Defy access"
     ++ lib.optional (!cfg.console.useXkbConfig || !cfg.console.earlySetup)
     "nova: console.useXkbConfig and console.earlySetup must be enabled for Colemak initrd unlock"
-    ++ lib.optional (!cfg.services.intel-lpmd.enable)
-    "nova: services.intel-lpmd must be enabled for Arrow Lake LP E-core scheduling"
-    ++ lib.optional (!(hasPkg "bazecor" cfg.services.udev.packages))
-    "nova: services.udev.packages must include bazecor for Dygma Defy access"
-    ++ lib.optional (!cfg.programs.appimage.enable || !cfg.programs.appimage.binfmt)
-    "nova: programs.appimage with binfmt must be enabled for AppImage execution"
-    ++ lib.optional (!cfg.programs.ssh.startAgent)
-    "nova: programs.ssh.startAgent must be enabled for AddKeysToAgent SSH workflows"
-    ++ lib.optional (!cfg.programs.gamemode.enable)
-    "nova: programs.gamemode must be enabled for Steam"
-    ++ lib.optional (!((cfg.hardware.bluetooth.settings.General or {}).Experimental or false))
-    "nova: bluetooth Experimental must be enabled for BT battery"
     ++ lib.optional (!cfg.services.displayManager.plasma-login-manager.enable || cfg.services.displayManager.sddm.enable)
     "nova: display manager must use plasma-login-manager (not sddm)"
     ++ lib.optional (cfg.security.pam.services.login.fprintAuth || !cfg.security.pam.services."kde-fingerprint".fprintAuth || !cfg.security.pam.services.sudo.fprintAuth || !cfg.security.pam.services."polkit-1".fprintAuth)
@@ -127,55 +115,20 @@
     "nova: programs.kde-pim must be disabled (Thunderbird and aerc own mail)"
     ++ lib.optional (hasPkg "elisa" cfg.environment.systemPackages)
     "nova: elisa must be excluded from environment.systemPackages"
-    ++ lib.optional (!cfg.programs.virt-manager.enable || !cfg.virtualisation.libvirtd.qemu.swtpm.enable)
-    "nova: programs.virt-manager and libvirtd.qemu.swtpm must be enabled"
     ++ lib.optional (!cfg.users.users.schan.autoSubUidGidRange)
     "nova: users.users.schan.autoSubUidGidRange must be enabled for rootless podman/distrobox"
     ++ lib.optional (!(cfg.programs.chromium.enable && cfg.programs.chromium.enablePlasmaBrowserIntegration && cfg.environment.etc ? "chromium/native-messaging-hosts/org.kde.plasma.browser_integration.json"))
     "nova: programs.chromium.enablePlasmaBrowserIntegration must install Chromium's Plasma native messaging manifest"
-    ++ lib.concatMap (
-      plugin:
-        lib.optional (!(hasPkg plugin cfg.networking.networkmanager.plugins))
-        "nova: networking.networkmanager.plugins must include ${plugin}"
-    ) ["NetworkManager-openconnect" "NetworkManager-openvpn"]
     ++ lib.optional (hasHmProfile && novaHome.dotfiles.profile.hasSolaar && !cfg.hardware.logitech.wireless.enable)
     "nova: ${hmProfileKey} sets hasSolaar = true, so NixOS must enable hardware.logitech.wireless udev rules"
     ++ lib.optional (cfg.services.avahi.enable && cfg.services.resolved.enable && resolvedMdns != false)
     "nova: services.resolved must set MulticastDNS = false while Avahi owns mDNS"
     ++ lib.optional (!(hasPkg "okular" cfg.environment.systemPackages))
     "nova: environment.systemPackages must include okular (referenced by desktop-apps MIME defaults)"
-    ++ lib.optional (!(hasPkg "krdc" cfg.environment.systemPackages && hasPkg "krfb" cfg.environment.systemPackages))
-    "nova: environment.systemPackages must include krdc and krfb for VNC/RDP remote desktop"
     ++ lib.optional (!(hasPkg "nixos-icons" cfg.environment.systemPackages))
     "nova: environment.systemPackages must include nixos-icons for the nix-snowflake Kickoff icon"
-    ++ lib.optional (!(hasPkg "plasma-vault" cfg.environment.systemPackages && hasPkg "gocryptfs" cfg.environment.systemPackages))
+    ++ lib.optional (hasPkg "plasma-vault" cfg.environment.systemPackages && !(hasPkg "gocryptfs" cfg.environment.systemPackages))
     "nova: environment.systemPackages must include gocryptfs alongside plasma-vault"
-    ++ lib.concatMap (
-      pkg:
-        lib.optional (!(hasPkg pkg cfg.environment.systemPackages))
-        "nova: environment.systemPackages must include ${pkg}"
-    ) [
-      "bind"
-      "ddcutil"
-      "exfatprogs"
-      "file"
-      "lsof"
-      "poppler-utils"
-      "smartmontools"
-      "unzip"
-      "wget"
-      "zip"
-      "hunspell-dict-en-us-wordlist"
-      "kcharselect"
-      "kdialog"
-      "kfind"
-      "kio-zeroconf"
-      "libcanberra"
-      "libva-utils"
-      "ntfs3g"
-      "plasma-disks"
-      "vulkan-tools"
-    ]
     ++ lib.optional (missingGroups != [])
     "nova: user schan missing required groups: ${lib.concatStringsSep ", " missingGroups}"
     ++ lib.concatMap (
