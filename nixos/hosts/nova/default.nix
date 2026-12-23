@@ -92,7 +92,10 @@
   # set a VM-only login password (`nixos/check.nix` checks production has none).
   virtualisation.vmVariant = {
     services.bcachefs.autoScrub.enable = lib.mkForce false;
-    system.preSwitchChecks.mirroredEspMounted = lib.mkForce "";
+    system.preSwitchChecks = {
+      mirroredEspMounted = lib.mkForce "";
+      lanzabooteKeysPresent = lib.mkForce "";
+    };
 
     users.users.schan.initialPassword = "nova";
     virtualisation = {

@@ -8,6 +8,13 @@
     # Stable NixOS channel for host OS configurations (separate from unstable HM).
     nixpkgs-nixos.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.zst";
 
+    # UEFI Secure Boot (signed systemd-boot + UKIs) for NixOS hosts.
+    lanzaboote = {
+      url = "github:nix-community/lanzaboote/v1.2.0";
+      inputs.nixpkgs.follows = "nixpkgs-nixos";
+      inputs.rust-overlay.follows = "rust-overlay";
+    };
+
     home-manager = {
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -299,6 +306,7 @@
       nova = nixpkgs-nixos.lib.nixosSystem {
         inherit system;
         modules = [
+          inputs.lanzaboote.nixosModules.lanzaboote
           ./nixos/hosts/nova
         ];
       };

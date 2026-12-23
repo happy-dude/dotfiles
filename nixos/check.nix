@@ -20,7 +20,7 @@
     then homes.${hmProfileKey}.config
     else null;
   hasPkg = name: list: lib.any (p: (p.pname or (lib.getName p)) == name) list;
-  mirroredPaths = map (entry: entry.path) cfg.boot.loader.grub.mirroredBoots;
+  lanzabooteEspPaths = [cfg.boot.loader.efi.efiSysMountPoint] ++ cfg.boot.lanzaboote.extraEfiSysMountPoints;
   bootHasNofail = lib.elem "nofail" (cfg.fileSystems."/boot".options or []);
   fallbackHasNofail = lib.elem "nofail" (cfg.fileSystems."/boot-fallback".options or []);
   degradedCfg = cfg.specialisation.degraded.configuration;
@@ -47,6 +47,7 @@
   esp1Label = lib.removePrefix "/dev/disk/by-label/" cfg.fileSystems."/boot-fallback".device;
   espGuardText = cfg.system.preSwitchChecks.mirroredEspMounted or "";
   degradedEspGuard = degradedCfg.system.preSwitchChecks.mirroredEspMounted or "";
+  keysGuardText = cfg.system.preSwitchChecks.lanzabooteKeysPresent or "";
   buildDirSetting = cfg.nix.settings.build-dir or null;
   resolvedMdns = (cfg.services.resolved.settings.Resolve or {}).MulticastDNS or null;
   problems =
@@ -72,10 +73,18 @@
     "nova: initrd must generate unlock-bcachefs-- service for encrypted root"
     ++ lib.optional (!(lib.elem "degraded=very" degradedRootOpts))
     "nova: specialisation.degraded must mount / with degraded=very"
-    ++ lib.optional (mirroredPaths != ["/boot" "/boot-fallback"])
-    "nova: grub.mirroredBoots must target exactly [/boot /boot-fallback], got [${lib.concatStringsSep " " mirroredPaths}]"
-    ++ lib.optional (!cfg.boot.loader.grub.efiInstallAsRemovable || cfg.boot.loader.grub.configurationLimit > 12)
-    "nova: grub must set efiInstallAsRemovable = true and configurationLimit <= 12 to fit 2 GiB ESPs with dual initrds"
+    ++ lib.optional (!cfg.boot.lanzaboote.enable || cfg.boot.loader.grub.enable || cfg.boot.loader.systemd-boot.enable || cfg.boot.loader.efi.canTouchEfiVariables)
+    "nova: bootloader must use Lanzaboote with grub, plain systemd-boot, and canTouchEfiVariables disabled"
+    ++ lib.optional (lanzabooteEspPaths != ["/boot" "/boot-fallback"])
+    "nova: lanzaboote ESP mount points must target exactly [/boot /boot-fallback], got [${lib.concatStringsSep " " lanzabooteEspPaths}]"
+    ++ lib.optional (cfg.boot.lanzaboote.pkiBundle != "/var/lib/sbctl" || cfg.boot.lanzaboote.configurationLimit == null || cfg.boot.lanzaboote.configurationLimit > 8)
+    "nova: lanzaboote must use /var/lib/sbctl and configurationLimit <= 8 to fit 2 GiB ESPs with dual UKIs"
+    ++ lib.optional (cfg.boot.lanzaboote.measuredBoot.enable || cfg.boot.lanzaboote.autoEnrollKeys.enable)
+    "nova: lanzaboote measuredBoot and autoEnrollKeys must stay disabled on dual-ESP layout"
+    ++ lib.optional (!(lib.hasInfix cfg.boot.lanzaboote.privateKeyFile keysGuardText && lib.hasInfix cfg.boot.lanzaboote.publicKeyFile keysGuardText))
+    "nova: system.preSwitchChecks.lanzabooteKeysPresent must check both ${cfg.boot.lanzaboote.privateKeyFile} and ${cfg.boot.lanzaboote.publicKeyFile}"
+    ++ lib.optional (!(hasPkg "sbctl" cfg.environment.systemPackages))
+    "nova: environment.systemPackages must include sbctl for Secure Boot key management"
     ++ lib.optional (!(bootHasNofail && fallbackHasNofail))
     "nova: both /boot and /boot-fallback must include nofail"
     ++ lib.optional (!(lib.hasInfix "mountpoint -q" espGuardText) || degradedEspGuard != "")
@@ -84,6 +93,10 @@
     "nova: initrd availableKernelModules must include nvme and thunderbolt"
     ++ lib.optional (hasHmProfile && novaHome.dotfiles.profile.hostFcitx && (!cfg.i18n.inputMethod.enable || cfg.i18n.inputMethod.type != "fcitx5" || !cfg.i18n.inputMethod.fcitx5.waylandFrontend || !hasFcitxRime || !hasChineseAddons))
     "nova: ${hmProfileKey} sets hostFcitx = true, so NixOS must own Fcitx 5 Wayland with fcitx5-rime and fcitx5-chinese-addons"
+    ++ lib.optional (hasHmProfile && builtins.hasAttr ".mozilla/native-messaging-hosts/org.kde.plasma.browser_integration.json" novaHome.home.file && !(hasPkg "plasma-browser-integration" cfg.environment.systemPackages))
+    "nova: ${hmProfileKey} links org.kde.plasma.browser_integration.json, so NixOS must install plasma-browser-integration"
+    ++ lib.optional (hasHmProfile && builtins.hasAttr ".mozilla/native-messaging-hosts/mozillavpn.json" novaHome.home.file && !(hasPkg "mozillavpn" cfg.environment.systemPackages))
+    "nova: ${hmProfileKey} links mozillavpn.json, so NixOS must install mozillavpn"
     ++ lib.optional (cfg.services.xserver.xkb.layout != "us" || cfg.services.xserver.xkb.variant != "colemak")
     "nova: services.xserver.xkb must configure us(colemak)"
     ++ lib.optional (!cfg.console.useXkbConfig || !cfg.console.earlySetup)
@@ -178,7 +191,7 @@
       tool:
         lib.optional (!(hasPkg tool installerCfg.environment.systemPackages))
         "nova-installer: environment.systemPackages must include ${tool}"
-    ) ["dosfstools" "git" "gptfdisk" "keyutils" "parted"];
+    ) ["dosfstools" "git" "gptfdisk" "keyutils" "parted" "sbctl"];
 in {
   nixos-nova = mkCheck {
     name = "nixos-nova-contracts";

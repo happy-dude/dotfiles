@@ -14,13 +14,15 @@
 
   boot.supportedFilesystems = ["bcachefs"];
 
-  # Partitioning, FAT32 formatting, keyring unlock, and flake checkout tools.
+  # Partitioning, FAT32 formatting, keyring unlock, Secure Boot key creation,
+  # and flake checkout tools.
   environment.systemPackages = with pkgs; [
     dosfstools
     git
     gptfdisk
     keyutils
     parted
+    sbctl
   ];
 
   nix.settings.experimental-features = [
