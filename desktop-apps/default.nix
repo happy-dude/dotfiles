@@ -13,23 +13,55 @@
   inherit (config.dotfiles.profile) hasFlatpak isNixOS;
   useNativeApps = isNixOS && !hasFlatpak;
   system = pkgs.stdenv.hostPlatform.system;
-  # Zoom defaults to XWayland (blurry under fractional scaling) and
-  # needs QT_IM_MODULE=fcitx for its bundled Qt6 Fcitx 5 plugin.
+  # Prepare ~/.config/zoomus.conf for native Wayland (or flip it back to
+  # xwayland=true when ZOOM_XWAYLAND=1): seed on first launch, edit only
+  # writable non-symlink regular files (preserving inode on no-ops), and
+  # ignore write failures so config prep never blocks Zoom startup.
+  zoomWaylandPrep = pkgs.writeShellScript "zoom-wayland-prep" ''
+    set -u
+    if [ -z "''${WAYLAND_DISPLAY:-}" ]; then
+      exit 0
+    fi
+    cfg_dir="''${XDG_CONFIG_HOME:-$HOME/.config}"
+    cfg="$cfg_dir/zoomus.conf"
+    if [ "''${ZOOM_XWAYLAND:-0}" = "1" ]; then
+      want="true"
+      from="false"
+    else
+      want="false"
+      from="true"
+    fi
+    if [ ! -e "$cfg" ] && [ ! -L "$cfg" ]; then
+      mkdir -p "$cfg_dir" 2>/dev/null || exit 0
+      printf '[General]\nxwayland=%s\n' "$want" > "$cfg" 2>/dev/null || true
+    elif [ -f "$cfg" ] && [ ! -L "$cfg" ] && [ -w "$cfg" ] \
+      && ${pkgs.gnugrep}/bin/grep -q "^xwayland=$from[[:space:]]*$" "$cfg"; then
+      ${pkgs.gnused}/bin/sed -i "s/^xwayland=$from[[:space:]]*$/xwayland=$want/" "$cfg" 2>/dev/null || true
+    fi
+  '';
+
+  # Zoom defaults to XWayland (blurry under fractional scaling) and needs
+  # QT_IM_MODULE=fcitx for its bundled Qt6 Fcitx 5 plugin.
   zoomWayland = pkgs.symlinkJoin {
     name = "zoom-${pkgs.zoom-us.version}";
     paths = [pkgs.zoom-us];
     nativeBuildInputs = [pkgs.makeWrapper];
+    meta = pkgs.zoom-us.meta;
+    passthru.waylandPrep = zoomWaylandPrep;
     postBuild = ''
+      # Fail build if upstream switches Zoom.desktop to an absolute store Exec
+      # that would bypass this wrapper on menu or zoommtg:// launches.
+      ${pkgs.gnugrep}/bin/grep -qx 'Exec=zoom %U' "$out/share/applications/Zoom.desktop"
       for bin in zoom zoom-us; do
         rm "$out/bin/$bin"
         makeWrapper "${pkgs.zoom-us}/bin/$bin" "$out/bin/$bin" \
           --run 'if [ -n "''${WAYLAND_DISPLAY:-}" ]; then
-            export QT_QPA_PLATFORM="''${QT_QPA_PLATFORM:-wayland}"
-            cfg="''${XDG_CONFIG_HOME:-$HOME/.config}/zoomus.conf"
-            if [ -w "$cfg" ]; then
-              ${pkgs.gnused}/bin/sed -i \
-                "s/^xwayland=true$/xwayland=false/" "$cfg"
+            if [ "''${ZOOM_XWAYLAND:-0}" = "1" ]; then
+              export QT_QPA_PLATFORM="''${QT_QPA_PLATFORM:-xcb}"
+            else
+              export QT_QPA_PLATFORM="''${QT_QPA_PLATFORM:-wayland}"
             fi
+            ${zoomWaylandPrep} || true
           fi' \
           --set-default QT_IM_MODULE fcitx
       done
