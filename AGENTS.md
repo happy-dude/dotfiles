@@ -161,93 +161,47 @@ the document that covers it:
   documentation that explains the constraint (commit messages use standard
   `Fixes:`, `Closes:`, and `Link:` trailers instead).
 - Write in the owner's voice: plain, friendly, and grounded in evidence.
-  - Start with how the problem turned up or what changed upstream, then say what
-    the change does in a sentence or two. "Encountered this while editing a
-    `.cpp` file" and "In neovim nightly, neovim/neovim/pull/28400 was merged"
-    are typical openings.
-  - Show the evidence instead of describing it: the exact commands and their
-    output, version strings and commit hashes, permalinks to the relevant source
-    lines, compact before/after blocks or a state table when comparing behavior
-    across states, and the arithmetic when a number is the point.
-  - Say how sure you are and why. Mark what was confirmed and how, what was
-    ruled out, and what is still a guess; phrase a guess as a question or with
-    "perhaps", and pair bounded confidence with the specific check needed rather
-    than a generic request to test.
-  - Point to related issues, prior art, and upstream documentation, and quote
-    the passage that matters rather than paraphrasing it.
-  - In an issue or review thread, report a fix that did not work as plainly as
-    one that did, and when the thread has run long, summarize what was learned
-    before the next step. When a revision answers review, list what changed,
-    grouped by file. The commit rationale still describes only the final change,
-    as [the software design notes](docs/software-design.md) require.
+  - Lead with the conclusion, symptom, or upstream change, then prove it step by
+    step in a sentence or two. "Encountered this while editing a `.cpp` file"
+    and "In neovim nightly, neovim/neovim/pull/28400 was merged" are typical
+    openings.
+  - Match length to complexity: keep routine commits, docs, and ticket updates
+    to 1–4 plain lines or short grouped bullets (`label: detail`), and reserve
+    multi-paragraph prose for subtle invariants or tradeoffs.
+  - Show the evidence instead of describing it: exact commands and their output,
+    version strings and commit hashes, source permalinks, addresses or line
+    numbers (with hex alongside decimal when both help), compact before/after
+    blocks or state tables, and the arithmetic when a number is the point.
+  - Write for the next reader, not just the current author. State loaded
+    definitions or assumptions up front, say what was confirmed and how, what
+    was ruled out, and what is still a guess (phrased as a question or with
+    "perhaps", paired with the specific check needed), and plainly decline to
+    opine outside firsthand experience instead of padding a generic take.
+  - Point to related issues, prior art, and upstream docs, quoting the passage
+    that matters rather than paraphrasing it.
+  - Report dead ends, unreliable tools, and fixes that did not work as plainly
+    as ones that did. In a long issue or review thread, summarize what was
+    learned before the next step; when answering review, group changes by file.
+    Commit rationale still describes only the final change, as
+    [the software design notes](docs/software-design.md) require.
   - In issues and review threads, a short greeting, thanks to the people and
     discussions that helped, and an offer to test or send a patch belong to the
-    voice; keep greeting and section ceremony proportional to the submission.
-    Commit messages leave them out and follow the kernel conventions above.
-  - A model drafting text that the owner will post or commit, such as a bug
-    comment, review reply, commit message, or documentation, does not write "I"
-    for its own investigation, checks, or opinions. The owner's name signs that
-    text, so "I" would claim the owner did or believed them. State the finding
-    and its basis instead ("Skia follows the standalone-SVG model, as the patch
-    does", not "I still think the standalone-SVG model is better"), and name a
-    gap impersonally ("CoreText was not checked"). Keep the first person for
-    what the owner did, wrote, or offers to do, such as the assistance
-    disclosure line.
-  - Prefer everyday words and short sentences to formal connectives, and do not
-    end by restating what was just said. Avoid punchy slogans, dramatic
-    antithesis, and motivational filler; use plain descriptive headings, and
-    keep session iteration notes in chat rather than in living documents or
-    commits. The general rules for clear prose are in the design notes; this
-    list covers only what makes the writing sound like the owner.
-- These are good examples of that voice. Take the style from them, not their
-  typos, old workarounds, or claims that have since changed; a date alone does
-  not establish whether a passage was written without assistance.
-  - The [vim-go POSIX fix](https://github.com/fatih/vim-go/pull/3691) gives the
-    upstream cause, quotes it, and describes the fix in one sentence.
-  - The
-    [RustOwl loading-order proposal](https://github.com/cordx56/rustowl/issues/45)
-    makes its case in two sentences and a code block.
-  - The [Vim `:stopinsert` report](https://github.com/vim/vim/issues/7013) and
-    the
-    [Fish crash reproduction](https://github.com/fish-shell/fish-shell/issues/11052)
-    reproduce from a clean configuration in numbered steps, then state the
-    expected behavior and include the raw output.
-  - The
-    [rainbow-delimiters regression](https://gitlab.com/HiPhish/rainbow-delimiters.nvim/-/issues/21)
-    narrows a nightly error by disabling plugins and names the build where it
-    does not occur.
-  - The
-    [Home Manager aerc filters report](https://github.com/nix-community/home-manager/issues/6059)
-    connects a bug to earlier reports and the upstream format, then follows up
-    with the workaround that was adopted.
-  - The
-    [go-kmsg `PRINTK_CALLER` request](https://github.com/siderolabs/go-kmsg/issues/10)
-    proposes a representation and offers a patch, and
-    [its pull request](https://github.com/siderolabs/go-kmsg/pull/11) cites the
-    kernel sources it depends on.
-  - The
-    [Falco syscall priority request](https://github.com/falcosecurity/falco/issues/2400)
-    explains the need from the team's side and states the limit it accepts.
-  - The
-    [cpupower CFLAGS patch](https://lore.kernel.org/all/20231127212049.455008-1-schan@cloudflare.com/)
-    ([GitHub mirror `0086ffec768b`](https://github.com/torvalds/linux/commit/0086ffec768b);
-    `lore.kernel.org` may require an Anubis proof-of-work challenge) illustrates
-    concise two-sentence patch rationale: "Allow user to specify outside CFLAGS
-    values as make argument" / "Corrects an issue where CFLAGS is passed as a
-    make argument for cpupower, but bench's makefile does not inherit and append
-    to them." The
-    [Falco syscall configuration documentation](https://github.com/falcosecurity/falco/pull/2515)
-    explains context, defaults, and configuration choices.
-  - The
-    [Falco timestamp investigation](https://github.com/falcosecurity/libs/issues/932)
-    and
-    [its fix](https://github.com/falcosecurity/libs/pull/1003#issuecomment-1483538662)
-    report a failed first fix, the commands that located the real cause, and a
-    summary of what the thread learned.
-  - The
-    [Falco service lifecycle change](https://github.com/falcosecurity/falco/pull/2138#issuecomment-1207140047)
-    lays out RPM scriptlet states in a table, says where it is not yet
-    confident, and asks for the specific testing it needs.
+    voice; keep ceremony proportional to the submission and leave it out of
+    commit messages.
+  - A model drafting text that the owner will post or commit (bug comment,
+    review reply, commit message, or docs) does not write "I" for its own
+    investigation, checks, or opinions — the owner's name signs that text. State
+    the finding and its basis ("Skia follows the standalone-SVG model, as the
+    patch does", not "I still think...") and name gaps impersonally ("CoreText
+    was not checked"). Keep the first person for what the owner did, wrote, or
+    offers to do, such as the assistance disclosure line.
+  - Use everyday verbs, natural contractions (`doesn't`, `couldn't`), short
+    sentences, and brief parenthetical caveats rather than stiff academic
+    openers, formal connectives, or corporate filler, and do not end by
+    restating what was just said. Avoid punchy slogans, dramatic antithesis, and
+    motivational filler; use plain descriptive headings, and keep session
+    iteration notes in chat. Reference examples of this voice live in
+    [Owner voice examples](docs/software-design.md#owner-voice-examples).
 - For a bug report, lead with the symptom and impact, not a proposed diagnosis.
   State what was expected and what actually happened. Include the exact error,
   commands, relevant input, versions, and environment needed to reproduce it.

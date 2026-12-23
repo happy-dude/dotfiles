@@ -413,6 +413,60 @@ the requested language and audience; English usage conventions do not govern
 translations into other languages. Preserve quoted text, commands, identifiers,
 and evidence unless their transformation is part of the task.
 
+### Owner voice examples
+
+Take the style from these examples — conclusion first, concrete evidence,
+proportional length (1–4 plain lines for routine changes, step-by-step traces
+when proving a mechanism), and plain reporting of dead ends — not their typos,
+old workarounds, or claims that have since changed. A date alone does not
+establish whether a passage was written without assistance.
+
+- The [vim-go POSIX fix](https://github.com/fatih/vim-go/pull/3691) gives the
+  upstream cause, quotes it, and describes the fix in one sentence.
+- The
+  [RustOwl loading-order proposal](https://github.com/cordx56/rustowl/issues/45)
+  makes its case in two sentences and a code block.
+- The [Vim `:stopinsert` report](https://github.com/vim/vim/issues/7013) and the
+  [Fish crash reproduction](https://github.com/fish-shell/fish-shell/issues/11052)
+  reproduce from a clean configuration in numbered steps, then state the
+  expected behavior and include the raw output.
+- The
+  [rainbow-delimiters regression](https://gitlab.com/HiPhish/rainbow-delimiters.nvim/-/issues/21)
+  narrows a nightly error by disabling plugins and names the build where it does
+  not occur.
+- The
+  [Home Manager aerc filters report](https://github.com/nix-community/home-manager/issues/6059)
+  connects a bug to earlier reports and the upstream format, then follows up
+  with the workaround that was adopted.
+- The
+  [go-kmsg `PRINTK_CALLER` request](https://github.com/siderolabs/go-kmsg/issues/10)
+  proposes a representation and offers a patch, and
+  [its pull request](https://github.com/siderolabs/go-kmsg/pull/11) cites the
+  kernel sources it depends on.
+- The
+  [Falco syscall priority request](https://github.com/falcosecurity/falco/issues/2400)
+  explains the need from the team's side and states the limit it accepts.
+- The
+  [cpupower CFLAGS patch](https://lore.kernel.org/all/20231127212049.455008-1-schan@cloudflare.com/)
+  ([GitHub mirror `0086ffec768b`](https://github.com/torvalds/linux/commit/0086ffec768b);
+  `lore.kernel.org` may require an Anubis proof-of-work challenge) illustrates
+  concise two-sentence patch rationale: "Allow user to specify outside CFLAGS
+  values as make argument" / "Corrects an issue where CFLAGS is passed as a make
+  argument for cpupower, but bench's makefile does not inherit and append to
+  them." The
+  [Falco syscall configuration documentation](https://github.com/falcosecurity/falco/pull/2515)
+  explains context, defaults, and configuration choices.
+- The
+  [Falco timestamp investigation](https://github.com/falcosecurity/libs/issues/932)
+  and
+  [its fix](https://github.com/falcosecurity/libs/pull/1003#issuecomment-1483538662)
+  report a failed first fix, the commands that located the real cause, and a
+  summary of what the thread learned.
+- The
+  [Falco service lifecycle change](https://github.com/falcosecurity/falco/pull/2138#issuecomment-1207140047)
+  lays out RPM scriptlet states in a table, says where it is not yet confident,
+  and asks for the specific testing it needs.
+
 ## Test behavior at useful boundaries
 
 Use tests to preserve observable behavior, expose mistakes, and make changes
