@@ -15,7 +15,10 @@
   sensitivePaths = pkgs.writeText "sensitive-paths.json" (
     builtins.toJSON (import ../lib/sensitive-paths.nix)
   );
-  mkProfileCheck = username: home: let
+  # Use profile-independent derivation names so Nix collapses identical
+  # profile inputs into one build by construction while still building a
+  # separate check whenever any input differs for a profile.
+  mkProfileCheck = _: home: let
     parserDirectory = home.config.xdg.dataFile."nvim/site/parser".source;
     queryDirectory = home.config.xdg.dataFile."nvim/site/queries".source;
     # Home Manager registers the native package directory under an
@@ -23,12 +26,12 @@
     pluginDirectory =
       home.config.home.file."${home.config.home.homeDirectory}/.local/share/nvim/site/pack/hm".source;
     neovim = home.config.programs.neovim.finalPackage;
-    neovimConfig = pkgs.writeText "dotfiles-neovim-${username}-test.vim" ''
+    neovimConfig = pkgs.writeText "dotfiles-neovim-test.vim" ''
       ${home.config.programs.neovim.extraConfig}
     '';
   in
     mkCheck {
-      name = "dotfiles-neovim-profile-${username}-check";
+      name = "dotfiles-neovim-profile-check-item";
       script = ''
         mkdir -p data/nvim/site/pack home/cache home/state fixture
         ln -s ${parserDirectory} data/nvim/site/parser
@@ -83,9 +86,9 @@
   profileChecks = lib.mapAttrsToList mkProfileCheck homes;
   # Vim has no headless Lua entry point like the Org check; load the
   # configuration in silent Ex mode and fail on any recorded error.
-  mkVimStartupCheck = username: home:
+  mkVimStartupCheck = _: home:
     mkCheck {
-      name = "dotfiles-vim-startup-${username}-check";
+      name = "dotfiles-vim-startup-check-item";
       tools = [home.config.programs.vim.package];
       script = ''
         mkdir -p home
@@ -194,10 +197,10 @@ in {
   };
   neovim-profile = mkCheck {
     name = "dotfiles-neovim-profile-check";
-    script = lib.concatMapStringsSep "\n" (check: "test -e ${check}") profileChecks;
+    script = lib.concatStringsSep "\n" (lib.unique (map (check: "test -e ${check}") profileChecks));
   };
   vim-startup = mkCheck {
     name = "dotfiles-vim-startup-check";
-    script = lib.concatMapStringsSep "\n" (check: "test -e ${check}") vimStartupChecks;
+    script = lib.concatStringsSep "\n" (lib.unique (map (check: "test -e ${check}") vimStartupChecks));
   };
 }

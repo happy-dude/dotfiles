@@ -68,6 +68,9 @@
               "Fcitx"
               "org.kde.plasma.brightness"
             ];
+            # Inert in current plasma-manager (system-tray.nix comments out
+            # nested containment configs); re-enable in Battery tray settings
+            # after any panel rebuild.
             configs.battery.showPercentage = true;
           };
         };
@@ -78,26 +81,5 @@
       }
       "org.kde.plasma.showdesktop"
     ];
-    # Upstream plasma-manager currently ignores `systemTray.items.configs`
-    # (nested containment config is commented out in system-tray.nix). Walk
-    # the newly added system tray's nested `Applets` groups directly to enable
-    # battery percentage. `.slice()` avoids QJSEngine's live QStringList
-    # invalidation when `currentConfigGroup` changes.
-    extraSettings = ''
-      const tray = panelWidgets["org.kde.plasma.systemtray"];
-      if (tray) {
-        tray.currentConfigGroup = ["Applets"];
-        const trayApplets = tray.configGroups.slice();
-        for (let i = 0; i < trayApplets.length; i++) {
-          const id = trayApplets[i];
-          tray.currentConfigGroup = ["Applets", id];
-          if (tray.readConfig("plugin") === "org.kde.plasma.battery") {
-            tray.currentConfigGroup = ["Applets", id, "Configuration", "General"];
-            tray.writeConfig("showPercentage", true);
-            break;
-          }
-        }
-      }
-    '';
   }
 ]

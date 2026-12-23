@@ -17,6 +17,21 @@
         "type": "github"
       }
     },
+    "crane": {
+      "locked": {
+        "lastModified": 1789760033,
+        "narHash": "sha256-jtT4yxZpR8seYnlCMMWSSPlFN92zO6ICuZ8pJrmi86k=",
+        "owner": "ipetkov",
+        "repo": "crane",
+        "rev": "73b980519cefc727a5f6cc8e5c0947a2f9be6edd",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ipetkov",
+        "repo": "crane",
+        "type": "github"
+      }
+    },
     "firefox-nightly": {
       "inputs": {
         "flake-compat": "flake-compat",
@@ -98,6 +113,22 @@
       },
       "original": {
         "owner": "edolstra",
+        "repo": "flake-compat",
+        "type": "github"
+      }
+    },
+    "flake-compat_3": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1767039857,
+        "narHash": "sha256-vNpUSpF5Nuw8xvDLj2KCwwksIbjua2LZCqhV1LNRDns=",
+        "owner": "NixOS",
+        "repo": "flake-compat",
+        "rev": "5edf11c44bc78a0d334f6334cdaf7d60d732daab",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
         "repo": "flake-compat",
         "type": "github"
       }
@@ -244,18 +275,44 @@
     "kwi_src": {
       "flake": false,
       "locked": {
-        "lastModified": 1797910537,
-        "narHash": "sha256-eUj/oaxhwD2opC1B95/s+H5qRJMZwoaEDDoXeUxI8U0=",
-        "ref": "master",
-        "rev": "ec9524d18ac5e87ad22b3e6bbf439d60d9a7f6d2",
-        "revCount": 308,
-        "type": "git",
-        "url": "https://invent.kde.org/utilities/kwi.git"
+        "lastModified": 1797994266,
+        "narHash": "sha256-/oQ97JsM6xGhkZxgFLVCy1nUs3gI1a9wmBJuWlIwfwk=",
+        "owner": "KDE",
+        "repo": "kwi",
+        "rev": "64f42cb4792a5ba1855fcbe304f7472f78369cc7",
+        "type": "github"
       },
       "original": {
+        "owner": "KDE",
         "ref": "master",
-        "type": "git",
-        "url": "https://invent.kde.org/utilities/kwi.git"
+        "repo": "kwi",
+        "type": "github"
+      }
+    },
+    "lanzaboote": {
+      "inputs": {
+        "crane": "crane",
+        "nixpkgs": [
+          "nixpkgs-nixos"
+        ],
+        "pre-commit": "pre-commit",
+        "rust-overlay": [
+          "rust-overlay"
+        ]
+      },
+      "locked": {
+        "lastModified": 1790423250,
+        "narHash": "sha256-sr4Kfp6yaXUeyKL6n0Y8/ElcR3momIRC20HFc+LF22s=",
+        "owner": "nix-community",
+        "repo": "lanzaboote",
+        "rev": "c1c5edd31802d181c8aa2c71588995d93425d650",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "ref": "v1.2.0",
+        "repo": "lanzaboote",
+        "type": "github"
       }
     },
     "lib-aggregate": {
@@ -429,6 +486,28 @@
       "original": {
         "owner": "nix-community",
         "repo": "plasma-manager",
+        "type": "github"
+      }
+    },
+    "pre-commit": {
+      "inputs": {
+        "flake-compat": "flake-compat_3",
+        "nixpkgs": [
+          "lanzaboote",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1789514889,
+        "narHash": "sha256-PFD1nxptCXJyJoiYO1gf/5Vv43yqGpHtMC6LUhl9/pQ=",
+        "owner": "cachix",
+        "repo": "git-hooks.nix",
+        "rev": "59f4ca0d063a1a3ec722c88b51a33004862e5379",
+        "type": "github"
+      },
+      "original": {
+        "owner": "cachix",
+        "repo": "git-hooks.nix",
         "type": "github"
       }
     },
@@ -620,6 +699,7 @@
         "home-manager": "home-manager_2",
         "janestreet_agent_skills": "janestreet_agent_skills",
         "kwi_src": "kwi_src",
+        "lanzaboote": "lanzaboote",
         "mattpocock_skills": "mattpocock_skills",
         "neovim-nightly-overlay": "neovim-nightly-overlay",
         "nix-flatpak": "nix-flatpak",

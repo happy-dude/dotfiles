@@ -51,30 +51,32 @@ what each module deploys.
   user copy before explicitly uninstalling the system ref without
   `--delete-data`.
 - Flake inputs: `nixpkgs` (nixpkgs-unstable), `nixpkgs-nixos` (nixos-26.11, used
-  only by `nixosConfigurations`), `home-manager`, `nix-flatpak`,
-  `plasma-manager`, `nixgl`, `neovim-nightly-overlay`, `firefox-nightly`,
-  `rust-overlay`, `treefmt-nix`, the `ghostty` flake, source-only Rime schema
-  repositories, and rolling source-only upstream skill repositories
-  (`janestreet_agent_skills`, `mattpocock_skills`). Home Manager,
-  plasma-manager, nixGL, the Neovim nightly overlay, `firefox-nightly`, the Rust
-  overlay, treefmt, and Ghostty follow the root `nixpkgs` input so the Home
-  Manager graph shares one package-set revision (`nixpkgs-nixos` stays separate
-  for NixOS hosts). The Rime sources are locked in `flake.lock` and advance with
-  `nix flake update`; `rime/default.nix` consumes them. `nixGL` is wired up via
-  `targets.genericLinux.nixGL` in `home.nix` so OpenGL apps (Ghostty, Kwi,
-  mesa-demos, solaar) can be wrapped with `config.lib.nixGL.wrap`. Ghostty
-  removes the wrapper's graphics variables, named in
-  `lib/nixgl-environment.nix`, before launching Fish so terminal children
-  receive a normal host environment; Kwi removes them from each standalone PTY.
-  The `nixgl-environment` check reads the pinned wrapper scripts and fails on an
-  exported name the list lacks.
-- Kwi follows `master` through the source-only `kwi_src` input. Kwi at `60a229c`
-  requires `libghostty-vt` 1.1.0 or newer. Its overlay takes the library from
-  the locked `ghostty` input without changing Neovim or the nixpkgs default.
-  `nix flake update kwi_src` advances Kwi alone; updating `ghostty` also
-  advances Kwi’s VT library. `kwi/default.nix` patches the Kwi source, so an
-  update can stop the patch or the desktop-entry substitution from applying. The
-  build then fails, and both need rebasing on the new revision.
+  only by `nixosConfigurations`), `lanzaboote` (v1.2.0, UEFI Secure Boot for
+  NixOS hosts, following `nixpkgs-nixos` and the shared `rust-overlay`),
+  `home-manager`, `nix-flatpak`, `plasma-manager`, `nixgl`,
+  `neovim-nightly-overlay`, `firefox-nightly`, `rust-overlay`, `treefmt-nix`,
+  the `ghostty` flake, source-only Rime schema repositories, and rolling
+  source-only upstream skill repositories (`janestreet_agent_skills`,
+  `mattpocock_skills`). Home Manager, plasma-manager, nixGL, the Neovim nightly
+  overlay, `firefox-nightly`, the Rust overlay, treefmt, and Ghostty follow the
+  root `nixpkgs` input so the Home Manager graph shares one package-set revision
+  (`nixpkgs-nixos` stays separate for NixOS hosts). The Rime sources are locked
+  in `flake.lock` and advance with `nix flake update`; `rime/default.nix`
+  consumes them. `nixGL` is wired up via `targets.genericLinux.nixGL` in
+  `home.nix` so OpenGL apps (Ghostty, Kwi, mesa-demos, solaar) can be wrapped
+  with `config.lib.nixGL.wrap`. Ghostty removes the wrapper's graphics
+  variables, named in `lib/nixgl-environment.nix`, before launching Fish so
+  terminal children receive a normal host environment; Kwi removes them from
+  each standalone PTY. The `nixgl-environment` check reads the pinned wrapper
+  scripts and fails on an exported name the list lacks.
+- Kwi follows `master` through KDE's official GitHub mirror (`github:KDE/kwi`,
+  `kwi_src`) because `invent.kde.org` returns HTTP 403 to GitHub Actions
+  runners. Kwi at `60a229c` requires `libghostty-vt` 1.1.0 or newer. Its overlay
+  takes the library from the locked `ghostty` input without changing Neovim or
+  the nixpkgs default. `nix flake update kwi_src` advances Kwi alone; updating
+  `ghostty` also advances Kwi’s VT library. `kwi/default.nix` patches the Kwi
+  source, so an update can stop the patch or the desktop-entry substitution from
+  applying. The build then fails, and both need rebasing on the new revision.
 - Source-only inputs also lock Prezto, Tide, z, Roswell, RustOwl, virtme-ng, and
   coc-zuban. Nixpkgs supplies bgutil-ytdlp-pot-provider, the Catppuccin Fcitx
   themes, and the autopair, puffer, and spark Fish plugin sources. The same

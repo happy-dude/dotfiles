@@ -46,60 +46,52 @@
       ++ lib.optional hasMimeHook "${name}: registerNativeDesktopMimeDefaults leaked onto non-native profile";
   problems = lib.concatLists (lib.mapAttrsToList problemsFor homes);
   nativeHomes = lib.filterAttrs (_: home: home.config.dotfiles.profile.isNixOS && !home.config.dotfiles.profile.hasFlatpak) homes;
-  # Confirm every HM-owned handler referenced by MIME defaults actually ships
-  # its .desktop file in the installed package (Okular comes from NixOS).
-  hmDesktopChecksFor = name: home: let
-    pkgByName = pkgName:
-      lib.findFirst
-      (p: lib.getName p == pkgName)
-      (throw "desktop-apps/check.nix: ${name} missing package ${pkgName}")
-      home.config.home.packages;
-    expectedDesktops = [
-      {
-        pkg = pkgByName "firefox-nightly-bin";
-        id = "firefox-nightly.desktop";
-      }
-      {
-        pkg = pkgByName "thunderbird";
-        id = "thunderbird.desktop";
-      }
-      {
-        pkg = pkgByName "qview";
-        id = "com.interversehq.qView.desktop";
-      }
-      {
-        pkg = pkgByName "vlc";
-        id = "vlc.desktop";
-      }
-      {
-        pkg = home.config.programs.neovim.finalPackage;
-        id = "org.neovim.nvim.desktop";
-      }
-      {
-        pkg = home.config.programs.ghostty.package;
-        id = "com.mitchellh.ghostty.desktop";
-      }
-      {
-        pkg = pkgByName "zoom";
-        id = "Zoom.desktop";
-      }
-    ];
-  in
-    lib.concatMapStringsSep "\n" (
-      entry: let
-        path = "${entry.pkg}/share/applications/${entry.id}";
-      in ''test -f ${lib.escapeShellArg path} || { echo ${lib.escapeShellArg "missing desktop entry: ${path}"} >&2; exit 1; }''
-    )
-    expectedDesktops;
+  # Test MIME activation and Zoom's Wayland prep script without realizing
+  # multi-gigabyte GUI closures (`vlc`, `firefox-nightly`, `zoom-us`, etc.)
+  # during `nix flake check` (Zoom's own `postBuild` asserts `Exec=zoom %U`
+  # whenever `zoomWayland` builds; non-Zoom `.desktop` filenames are verified
+  # on host activation rather than here to keep CI closures small).
   mimeTestFor = name: home: ''
-    ${hmDesktopChecksFor name home}
-    zoom_pkg=${lib.escapeShellArg (lib.findFirst
-      (p: lib.getName p == "zoom")
-      (throw "desktop-apps/check.nix: ${name} missing zoom")
-      home.config.home.packages)}
-    grep -q "QT_QPA_PLATFORM" "$zoom_pkg/bin/zoom"
-    grep -q "QT_IM_MODULE" "$zoom_pkg/bin/zoom"
-    grep -q "xwayland=false" "$zoom_pkg/bin/zoom"
+    zoom_prep=${lib.escapeShellArg
+      (lib.findFirst
+        (p: lib.getName p == "zoom")
+        (throw "desktop-apps/check.nix: ${name} missing zoom")
+        home.config.home.packages).passthru.waylandPrep}
+
+    zoom_cfg_root="$TMPDIR/zoom-prep-${name}"
+    mkdir -p "$zoom_cfg_root"
+    # 1. Missing config seeds xwayland=false under Wayland.
+    WAYLAND_DISPLAY=wayland-0 XDG_CONFIG_HOME="$zoom_cfg_root/seed" "$zoom_prep"
+    grep -qx 'xwayland=false' "$zoom_cfg_root/seed/zoomus.conf"
+    # 2. Existing xwayland=true (with trailing space) flips to false.
+    mkdir -p "$zoom_cfg_root/flip"
+    printf '[General]\nxwayland=true \nother=1\n' > "$zoom_cfg_root/flip/zoomus.conf"
+    WAYLAND_DISPLAY=wayland-0 XDG_CONFIG_HOME="$zoom_cfg_root/flip" "$zoom_prep"
+    grep -qx 'xwayland=false' "$zoom_cfg_root/flip/zoomus.conf"
+    grep -qx 'other=1' "$zoom_cfg_root/flip/zoomus.conf"
+    # 3. Already-false config is a no-op (preserves inode).
+    inode_before=$(stat -c '%i' "$zoom_cfg_root/flip/zoomus.conf")
+    WAYLAND_DISPLAY=wayland-0 XDG_CONFIG_HOME="$zoom_cfg_root/flip" "$zoom_prep"
+    test "$(stat -c '%i' "$zoom_cfg_root/flip/zoomus.conf")" = "$inode_before"
+    # 4. Symmetric ZOOM_XWAYLAND=1 opt-out flips xwayland=false back to true.
+    ZOOM_XWAYLAND=1 WAYLAND_DISPLAY=wayland-0 XDG_CONFIG_HOME="$zoom_cfg_root/flip" "$zoom_prep"
+    grep -qx 'xwayland=true' "$zoom_cfg_root/flip/zoomus.conf"
+    # 5. Dangling symlink is left untouched and its missing target is not created.
+    mkdir -p "$zoom_cfg_root/symlink"
+    ln -s "$zoom_cfg_root/symlink/missing-target" "$zoom_cfg_root/symlink/zoomus.conf"
+    WAYLAND_DISPLAY=wayland-0 XDG_CONFIG_HOME="$zoom_cfg_root/symlink" "$zoom_prep"
+    test -L "$zoom_cfg_root/symlink/zoomus.conf"
+    test ! -e "$zoom_cfg_root/symlink/missing-target"
+    # 6. Unset WAYLAND_DISPLAY does not seed or touch config.
+    WAYLAND_DISPLAY="" XDG_CONFIG_HOME="$zoom_cfg_root/nowayland" "$zoom_prep"
+    test ! -e "$zoom_cfg_root/nowayland/zoomus.conf"
+    # 7. Read-only zoomus.conf exits 0 without blocking Zoom launch.
+    mkdir -p "$zoom_cfg_root/readonly"
+    printf '[General]\nxwayland=true\n' > "$zoom_cfg_root/readonly/zoomus.conf"
+    chmod 444 "$zoom_cfg_root/readonly/zoomus.conf"
+    WAYLAND_DISPLAY=wayland-0 XDG_CONFIG_HOME="$zoom_cfg_root/readonly" "$zoom_prep"
+    grep -qx 'xwayland=true' "$zoom_cfg_root/readonly/zoomus.conf"
+    chmod 644 "$zoom_cfg_root/readonly/zoomus.conf"
     # Stub kbuildsycoca6 so the Plasma 6 xdg-mime branch runs offline cleanly.
     mkdir -p "$TMPDIR/kde-bin"
     printf '#!/bin/sh\nexit 0\n' >"$TMPDIR/kde-bin/kbuildsycoca6"

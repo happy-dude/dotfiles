@@ -4,11 +4,16 @@
 # Phase 3 installs without editing this file. `build-vm` overrides both via
 # `qemu-vm.nix`.
 {
+  config,
   lib,
   modulesPath,
   pkgs,
   ...
-}: {
+}: let
+  espMountPoints =
+    [config.boot.loader.efi.efiSysMountPoint]
+    ++ config.boot.lanzaboote.extraEfiSysMountPoints;
+in {
   imports = [
     (modulesPath + "/installer/scan/not-detected.nix")
   ];
@@ -24,31 +29,32 @@
   ];
   boot.kernelModules = ["kvm-intel"];
 
-  # Mirror GRUB and kernels to both ESPs at `\EFI\BOOT\BOOTX64.EFI` so booting
-  # works across the enclosure-to-internal swap and single-drive failure
-  # regardless of UEFI NVRAM state. Each generation holds one kernel (~15 MB)
-  # plus two initrds (~57 MB each for default + `degraded`, ~128 MB/gen), so
-  # 10 generations fits comfortably inside a 2 GiB FAT32 ESP (~1.3 GB max).
+  # Sign systemd-boot, `\EFI\BOOT\BOOTX64.EFI`, and Unified Kernel Images onto
+  # both ESPs so Secure Boot and single-drive failover work regardless of UEFI
+  # NVRAM state (`canTouchEfiVariables` stays false; `lzbt` writes both ESPs
+  # without mutating host NVRAM). Each generation holds two UKIs (~72 MB each
+  # for default + `degraded`, ~144 MB/gen), so 8 generations stays within each
+  # 2 GiB FAT32 ESP with headroom for fwupd capsules once GRUB's `kernels/`
+  # directory is removed. Skip `measuredBoot` and `autoEnrollKeys` on dual-ESP
+  # layouts (Lanzaboote issues #649 and #651).
   boot.loader = {
-    efi.canTouchEfiVariables = false;
-    grub = {
-      enable = true;
-      configurationLimit = 10;
-      devices = [];
-      efiSupport = true;
-      efiInstallAsRemovable = true;
-      mirroredBoots = [
-        {
-          path = "/boot";
-          devices = ["nodev"];
-        }
-        {
-          path = "/boot-fallback";
-          devices = ["nodev"];
-        }
-      ];
+    efi = {
+      canTouchEfiVariables = false;
+      efiSysMountPoint = "/boot";
     };
+    systemd-boot.enable = lib.mkForce false;
   };
+
+  boot.lanzaboote = {
+    enable = true;
+    pkiBundle = "/var/lib/sbctl";
+    configurationLimit = 8;
+    extraEfiSysMountPoints = ["/boot-fallback"];
+  };
+
+  environment.systemPackages = [
+    pkgs.sbctl
+  ];
 
   fileSystems."/" = {
     device = "UUID=ddad204f-110e-4266-9107-5d5534248c64";
@@ -56,24 +62,39 @@
   };
 
   # Refuse bootloader updates during normal `switch`/`boot` when either `nofail`
-  # ESP is unmounted so `install-grub.pl` cannot silently write into `/` and
-  # leave a stale fallback ESP. The `degraded` specialisation clears this check
-  # so single-disk recovery can still run if needed.
-  system.preSwitchChecks.mirroredEspMounted = ''
-    case "''${2-}" in
-      switch|boot)
-        for esp in /boot /boot-fallback; do
-          if ! ${pkgs.util-linux}/bin/mountpoint -q "$esp"; then
-            echo "Refusing bootloader update: $esp is not mounted (nofail ESP missing)." >&2
+  # ESP is unmounted so `lzbt` cannot silently write into `/` and leave a stale
+  # fallback ESP, or when Secure Boot signing keys have not been created yet.
+  # The `degraded` specialisation clears `mirroredEspMounted` so single-disk
+  # recovery can still run if needed.
+  system.preSwitchChecks = {
+    mirroredEspMounted = ''
+      case "''${2-}" in
+        switch|boot)
+          for esp in ${lib.escapeShellArgs espMountPoints}; do
+            if ! ${pkgs.util-linux}/bin/mountpoint -q "$esp"; then
+              echo "Refusing bootloader update: $esp is not mounted (nofail ESP missing)." >&2
+              exit 1
+            fi
+          done
+          ;;
+      esac
+    '';
+
+    lanzabooteKeysPresent = lib.mkIf config.boot.lanzaboote.enable ''
+      case "''${2-}" in
+        switch|boot)
+          if [ ! -f ${lib.escapeShellArg config.boot.lanzaboote.privateKeyFile} ] || [ ! -f ${lib.escapeShellArg config.boot.lanzaboote.publicKeyFile} ]; then
+            echo "Refusing Lanzaboote switch: missing Secure Boot signing keys under ${config.boot.lanzaboote.pkiBundle}." >&2
+            echo "Restore your enrolled keys there, or create new ones first: sudo nix run --no-update-lock-file ~/dotfiles#nixosConfigurations.nova.pkgs.sbctl -- create-keys" >&2
             exit 1
           fi
-        done
-        ;;
-    esac
-  '';
+          ;;
+      esac
+    '';
+  };
 
   # Systemd-initrd uses `root=fstab`, which ignores kernel-cmdline `rootflags=`.
-  # Provide a GRUB specialisation for single-disk recovery.
+  # Provide a boot-menu specialisation for single-disk recovery.
   specialisation.degraded.configuration = {
     fileSystems."/".options = lib.mkAfter ["degraded=very"];
     system.preSwitchChecks.mirroredEspMounted = lib.mkForce "";

@@ -19,7 +19,7 @@ missing spaces, periods, or regular-expression delimiters make it invalid:
 
 <!-- prettier-ignore -->
 ```javascript
-javascript:(()=>{const MAX_ENCODED_URL_CHARS=8000;let ref;try{ref=new URL(document.querySelector('link[rel~="canonical" i][href]')?.href||location.href);if(!/^https?:$/.test(ref.protocol))ref=new URL(location.href)}catch{ref=new URL(location.href)}ref.username='';ref.password='';for(const key of [...ref.searchParams.keys()]){if(/^utm_/i.test(key)||/^(fbclid|gclid|dclid|gbraid|wbraid|msclkid|yclid|twclid|ttclid|igshid|mc_cid|mc_eid|mkt_tok|_hsenc|_hsmi|vero_id|oly_enc_id|oly_anon_id)$/i.test(key))ref.searchParams.delete(key)}ref.hash='';const title=document.title.replace(/\s+/g,' ').trim()||ref.hostname;let selection;const active=document.activeElement;const isTextarea=!!active&&active.tagName==='TEXTAREA';const isTextInput=!!active&&active.tagName==='INPUT'&&active.type!=='password';if((isTextarea||isTextInput)&&typeof active.selectionStart==='number'&&typeof active.selectionEnd==='number'){selection=active.value.slice(active.selectionStart,active.selectionEnd)}else{selection=window.getSelection().toString()}const buildUrl=(bodyText)=>'org-protocol://roam-ref?'+new URLSearchParams({template:'r',ref:ref.href,title,body:bodyText}).toString();let body=selection.trim();if(buildUrl(body).length>MAX_ENCODED_URL_CHARS){if(buildUrl('').length>MAX_ENCODED_URL_CHARS){alert('The page URL and title are too long for Org capture; no capture was sent.');return}const points=Array.from(body);let lo=0;let hi=points.length;while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(buildUrl(points.slice(0,mid).join('')).length<=MAX_ENCODED_URL_CHARS){lo=mid}else{hi=mid-1}}body=points.slice(0,lo).join('')}location.href=buildUrl(body);void 0})()
+javascript:(()=>{const MAX_ENCODED_URL_CHARS=8000;const TRUNCATION_NOTICE='\n[truncated]';let ref;try{ref=new URL(document.querySelector('link[rel~="canonical" i][href]')?.href||location.href);if(!/^https?:$/.test(ref.protocol))ref=new URL(location.href)}catch{ref=new URL(location.href)}ref.username='';ref.password='';for(const key of [...ref.searchParams.keys()]){if(/^utm_/i.test(key)||/^(fbclid|gclid|dclid|gbraid|wbraid|msclkid|yclid|twclid|ttclid|igsh|igshid|mc_cid|mc_eid|mkt_tok|_hsenc|_hsmi|vero_id|oly_enc_id|oly_anon_id|srsltid|_bhlid|ck_subscriber_id|rb_clickid)$/i.test(key))ref.searchParams.delete(key)}ref.hash='';const title=document.title.replace(/\s+/g,' ').trim()||ref.hostname;let win=window;let active=document.activeElement;while(active){if(active.shadowRoot?.activeElement){active=active.shadowRoot.activeElement}else if(active.tagName?.toUpperCase()==='IFRAME'){try{if(!active.contentDocument)break;win=active.contentWindow||win;active=active.contentDocument.activeElement}catch{break}}else{break}}const tag=active?.tagName?.toUpperCase();const isPassword=tag==='INPUT'&&active.type?.toLowerCase()==='password';const isTextarea=tag==='TEXTAREA';const isTextInput=tag==='INPUT'&&!isPassword;const hasInputSelection=(isTextarea||isTextInput)&&typeof active.selectionStart==='number'&&typeof active.selectionEnd==='number'&&active.selectionStart!==active.selectionEnd;const selection=isPassword?'':hasInputSelection?active.value.slice(active.selectionStart,active.selectionEnd):(win.getSelection()?.toString()||window.getSelection()?.toString()||'');const buildUrl=(bodyText)=>'org-protocol://roam-ref?'+new URLSearchParams({template:'r',ref:ref.href,title,body:bodyText}).toString();let body=selection.trim();if(buildUrl(body).length>MAX_ENCODED_URL_CHARS){if(buildUrl('').length>MAX_ENCODED_URL_CHARS){alert('The page URL and title are too long for Org capture; no capture was sent.');return}const suffix=buildUrl(TRUNCATION_NOTICE).length<=MAX_ENCODED_URL_CHARS?TRUNCATION_NOTICE:'';const points=Array.from(body);let lo=0;let hi=points.length;while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(buildUrl(points.slice(0,mid).join('')+suffix).length<=MAX_ENCODED_URL_CHARS){lo=mid}else{hi=mid-1}}body=points.slice(0,lo).join('')+suffix}location.href=buildUrl(body);void 0})()
 ```
 
 Optionally assign the Firefox bookmark the keyword `org`. Typing `org` in the
@@ -37,6 +37,7 @@ The same code expanded for readability is:
   // desktop handoff never receives a string longer than it accepts and then
   // silently drops the capture. Measured in characters of the encoded URI.
   const MAX_ENCODED_URL_CHARS = 8000;
+  const TRUNCATION_NOTICE = "\n[truncated]";
 
   // Prefer the publisher's stable page identity. The token- and
   // case-insensitive selector matches rel="canonical" even inside a
@@ -69,7 +70,7 @@ The same code expanded for readability is:
     // parameters such as article, issue, or search IDs.
     if (
       /^utm_/i.test(key) ||
-      /^(fbclid|gclid|dclid|gbraid|wbraid|msclkid|yclid|twclid|ttclid|igshid|mc_cid|mc_eid|mkt_tok|_hsenc|_hsmi|vero_id|oly_enc_id|oly_anon_id)$/i.test(
+      /^(fbclid|gclid|dclid|gbraid|wbraid|msclkid|yclid|twclid|ttclid|igsh|igshid|mc_cid|mc_eid|mkt_tok|_hsenc|_hsmi|vero_id|oly_enc_id|oly_anon_id|srsltid|_bhlid|ck_subscriber_id|rb_clickid)$/i.test(
         key,
       )
     ) {
@@ -84,23 +85,47 @@ The same code expanded for readability is:
   // and fall back to the host when the page has no usable title.
   const title = document.title.replace(/\s+/g, " ").trim() || ref.hostname;
 
-  // getSelection() misses text highlighted inside form controls, so read the
-  // focused textarea or textual input directly. Exclude password inputs and
-  // require the selection offsets to exist; otherwise use the window selection.
-  let selection;
-  const active = document.activeElement;
-  const isTextarea = !!active && active.tagName === "TEXTAREA";
-  const isTextInput =
-    !!active && active.tagName === "INPUT" && active.type !== "password";
-  if (
+  // Descend into open shadow roots and same-origin iframes so focused form
+  // controls and selections inside web components or frames are captured.
+  let win = window;
+  let active = document.activeElement;
+  while (active) {
+    if (active.shadowRoot?.activeElement) {
+      active = active.shadowRoot.activeElement;
+    } else if (active.tagName?.toUpperCase() === "IFRAME") {
+      try {
+        if (!active.contentDocument) break;
+        win = active.contentWindow || win;
+        active = active.contentDocument.activeElement;
+      } catch {
+        break;
+      }
+    } else {
+      break;
+    }
+  }
+
+  // getSelection() misses text highlighted inside form controls, so read a
+  // non-empty selection from a focused textarea or textual input directly.
+  // Exclude password inputs, fall back outward to the active and top window
+  // selections when a control or frame has no selection, and tolerate null.
+  const tag = active?.tagName?.toUpperCase();
+  const isPassword =
+    tag === "INPUT" && active.type?.toLowerCase() === "password";
+  const isTextarea = tag === "TEXTAREA";
+  const isTextInput = tag === "INPUT" && !isPassword;
+  const hasInputSelection =
     (isTextarea || isTextInput) &&
     typeof active.selectionStart === "number" &&
-    typeof active.selectionEnd === "number"
-  ) {
-    selection = active.value.slice(active.selectionStart, active.selectionEnd);
-  } else {
-    selection = window.getSelection().toString();
-  }
+    typeof active.selectionEnd === "number" &&
+    active.selectionStart !== active.selectionEnd;
+  const selection = isPassword
+    ? ""
+    : hasInputSelection
+      ? active.value.slice(active.selectionStart, active.selectionEnd)
+      : win.getSelection()?.toString() ||
+        window.getSelection()?.toString() ||
+        "";
 
   // Build the final org-protocol URL for a candidate body so the length check
   // measures the encoded whole rather than the raw selection.
@@ -129,20 +154,25 @@ The same code expanded for readability is:
       );
       return;
     }
+    const suffix =
+      buildUrl(TRUNCATION_NOTICE).length <= MAX_ENCODED_URL_CHARS
+        ? TRUNCATION_NOTICE
+        : "";
     const points = Array.from(body);
     let lo = 0;
     let hi = points.length;
     while (lo < hi) {
       const mid = Math.ceil((lo + hi) / 2);
       if (
-        buildUrl(points.slice(0, mid).join("")).length <= MAX_ENCODED_URL_CHARS
+        buildUrl(points.slice(0, mid).join("") + suffix).length <=
+        MAX_ENCODED_URL_CHARS
       ) {
         lo = mid;
       } else {
         hi = mid - 1;
       }
     }
-    body = points.slice(0, lo).join("");
+    body = points.slice(0, lo).join("") + suffix;
   }
 
   // Navigating to the custom scheme delegates the encoded values to the desktop
@@ -175,10 +205,13 @@ The same code expanded for readability is:
    the same Org Roam reference.
 6. The title is normalized by collapsing whitespace and, when it is then empty,
    falls back to the reference host so the node always has a title.
-7. The selected text is taken from the focused `<textarea>` or textual `<input>`
-   (excluding `type="password"`, and only when its selection offsets exist)
-   because `getSelection()` misses text highlighted inside form controls;
-   otherwise it uses `window.getSelection()`.
+7. Active-element resolution descends into open shadow roots and same-origin
+   `<iframe>` documents (ignoring `null` or cross-origin access errors). When
+   the focused element is a `<textarea>` or non-password `<input>` with a
+   non-empty selection range, that slice is used; otherwise it checks the
+   descended window's selection and falls back to the top window's selection so
+   an empty caret, an empty frame, or a `null` selection on a non-HTML viewer
+   does not drop or crash the capture.
 8. `URLSearchParams` encodes the capture parameters:
    - `template=r` selects the `r` entry in `org-roam-capture-ref-templates`.
    - `ref` becomes the node's `ROAM_REFS` value.
@@ -202,8 +235,10 @@ The same code expanded for readability is:
 9. If the reference URL and title alone exceed the 8000-character encoded-URI
    budget, the bookmarklet reports the problem and sends no capture. Otherwise,
    the body is truncated by Unicode code point to keep the whole URL within
-   `MAX_ENCODED_URL_CHARS`. Iterating with `Array.from` never splits a surrogate
-   pair, and a binary search keeps the longest prefix that fits.
+   `MAX_ENCODED_URL_CHARS` and appends `\n[truncated]` when room permits so
+   truncation is visible in the captured note. Iterating with `Array.from` never
+   splits a surrogate pair, and a binary search keeps the longest prefix that
+   fits.
 10. Assigning the resulting URL to `location.href` asks Firefox to dispatch it
     through the desktop's registered `org-protocol` handler.
 11. `void 0` prevents a returned string from replacing the current page in
@@ -242,10 +277,11 @@ The canonical dotfiles bookmarklet additionally:
 - prefers a well-formed `http(s)` canonical URL and strips fragments, basic-auth
   credentials, and ad or campaign tracking parameters;
 - normalizes title whitespace, falls back to the hostname for an empty title,
-  and captures selections from `<textarea>` and textual `<input>` elements as
-  well as `window.getSelection()`;
+  and captures selections from `<textarea>`, textual `<input>`, open shadow
+  roots, and same-origin `<iframe>` elements with outward/null fallbacks;
 - caps the encoded URL at 8,000 characters, truncating the selection without
-  splitting a UTF-16 surrogate pair; and
+  splitting a UTF-16 surrogate pair and appending `\n[truncated]` when room
+  permits; and
 - encodes parameters with `URLSearchParams` and returns `undefined` so the
   bookmarklet has no renderable result.
 

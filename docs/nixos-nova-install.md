@@ -13,8 +13,8 @@ The existing 512 GB Fedora Kinoite SSD stays untouched as a cold rollback.
 | Kernel       | `pkgs.linuxPackages_latest` + NixOS `bcachefs` module                                                                        |
 | User profile | Standalone Home Manager (`nixpkgs-unstable`), `homeConfigurations."schan@nova"`                                              |
 | Storage      | Two 4 TB SN7100s in one `--encrypted` bcachefs pool (`metadata_replicas=2`, `data_replicas=2` default)                       |
-| Bootloader   | Two 2 GiB FAT32 ESPs (`/boot`, `/boot-fallback`), GRUB `mirroredBoots`, `efiInstallAsRemovable`, `nofail`                    |
-| Recovery     | GRUB `degraded` specialisation (adds `degraded=very` to `/` options in initrd fstab)                                         |
+| Bootloader   | Two 2 GiB FAT32 ESPs (`/boot`, `/boot-fallback`), Lanzaboote (`systemd-boot` + signed UKIs on both ESPs), `nofail`           |
+| Recovery     | `systemd-boot` `degraded` specialisation UKI (adds `degraded=very` to `/` options in initrd fstab)                           |
 | Desktop      | Plasma 6 Wayland, `plasma-login-manager`, PipeWire, host Fcitx 5 + HM Rime, `thermald`, `intel-lpmd`, `boltd`, `i2c`, `sane` |
 | Apps         | Native NixOS (`steam`, `mozillavpn`, KDE apps) + native HM (`firefox`, `firefox-nightly`, `zoom-us`, etc.)                   |
 | Box sync     | Fast `~/org` (`~/org -> ~/box/org`) + hourly disjoint `~/box` (`- /org/`), `box-bisync`                                      |
@@ -46,22 +46,23 @@ nix build --no-update-lock-file \
 ls -lh /tmp/nova-installer/iso/*.iso
 ```
 
-`build.vm` skips UEFI, mirrored GRUB, and bcachefs initrd unlock. To test those
-before touching real drives:
+`build.vm` skips UEFI, dual-ESP Lanzaboote, and bcachefs initrd unlock. To test
+those before touching real drives:
 
 1. Create two sparse images and verify both exist:
    `qemu-img create -f qcow2 disk0.qcow2 32G && qemu-img create -f qcow2 disk1.qcow2 32G`.
 2. Boot `/tmp/nova-installer/iso/*.iso` under QEMU + OVMF with both images
    attached via `-device nvme,...`.
-3. Run Phase 3.1 and Phase 3.2 on the virtual drives (skip the SN7100 size/model
-   check).
+3. Run Phase 3.1 and Phase 3.2 (including `sbctl create-keys`) on the virtual
+   drives (skip the SN7100 size/model check).
 4. Reboot without the ISO, verify `unlock-bcachefs--` and Plasma login, then
    power off cleanly to snapshot a healthy baseline
    (`cp disk0.qcow2 disk0.base.qcow2 && cp disk1.qcow2 disk1.base.qcow2`).
 5. Test each single-disk failure from an independent copy of that powered-off
    baseline (never reassemble two disks that booted writable separately):
    - Boot a copy of `disk1.base.qcow2` alone via `\EFI\BOOT\BOOTX64.EFI` into
-     the **`degraded`** GRUB entry, unlock, and confirm `/boot` does not stall.
+     the **`degraded`** `systemd-boot` entry, unlock, and confirm `/boot` does
+     not stall.
    - Boot a copy of `disk0.base.qcow2` alone the same way.
    - For dead-disk replacement, attach one degraded survivor plus a fresh blank
      32 GiB image (`qemu-img create -f qcow2 replacement.qcow2 32G`).
@@ -109,6 +110,11 @@ writing large closures.
 
 ## Phase 3: Partition, format, and install
 
+Before booting the unsigned `nova-installer` ISO or booting `nova` before Secure
+Boot keys are enrolled, press **F1** at power-on and set **Security -> Secure
+Boot -> Disabled** (`worldmind`'s BIOS `N4EET27W` ships with Secure Boot
+enabled).
+
 Write `nova-installer` from Phase 1.2 to a USB drive (replace `/dev/sdX` with
 the verified USB device from `lsblk`) and boot it with the ACASIS enclosure
 attached:
@@ -123,11 +129,12 @@ with raw
 `-device nvme,serial=NOVA_DISK0/1,logical_block_size=512,physical_block_size=512`
 passthrough of only the two SN7100s. Enforce the SN7100 model, serial, size, and
 unmounted checks on the host before launching QEMU (inside the guest, QEMU
-reports `QEMU NVMe Ctrl`). Because `build.vm` mounts the host `/nix/store` over
-`virtiofs`, pre-building `nova` (and optionally
-`homeConfigurations."schan@nova"` plus flake inputs) and loading its closure DB
-with `nix-store --load-db` lets `nixos-install --system` and
-`nix copy --no-check-sigs --to /mnt` copy locally without downloading.
+reports `QEMU NVMe Ctrl`, so match the two guest drives by the assigned
+`NOVA_DISK0`/`NOVA_DISK1` `/dev/disk/by-id/` serials instead of `SN7100`).
+Because `build.vm` mounts the host `/nix/store` over `virtiofs`, pre-building
+`nova` (and optionally `homeConfigurations."schan@nova"` plus flake inputs) and
+loading its closure DB with `nix-store --load-db` lets `nixos-install --system`
+and `nix copy --no-check-sigs --to /mnt` copy locally without downloading.
 
 ### 3.1 Partition, format, and mount
 
@@ -218,20 +225,33 @@ install directly and fail closed on any step:
 ```bash
 sudo bash -euo pipefail -c '
 SRC="/path/to/dotfiles"
+UPSTREAM="git@github.com:happy-dude/dotfiles.git"
 git -C "$SRC" rev-parse --verify HEAD >/dev/null
+# Generate Secure Boot signing keys inside /mnt/var/lib/sbctl using the
+# installer'\''s locked `sbctl` before `lzbt` runs during `nixos-install`.
+# (Not yet exercised on a fresh empty install; `nova` migrated from GRUB.)
+sbctl create-keys \
+  --database-path /mnt/var/lib/sbctl \
+  --export /mnt/var/lib/sbctl/keys
+test -f /mnt/var/lib/sbctl/keys/db/db.key
+test -f /mnt/var/lib/sbctl/keys/db/db.pem
 nixos-install --root /mnt --flake "$SRC#nova" --no-root-passwd
 nixos-enter --root /mnt -c "passwd schan"
 mkdir -p /mnt/home/schan
 git clone "$SRC" /mnt/home/schan/dotfiles
+git -C /mnt/home/schan/dotfiles remote set-url origin "$UPSTREAM"
 git -C /mnt/home/schan/dotfiles rev-parse --verify HEAD >/dev/null
 chown -R 1000:100 /mnt/home/schan/dotfiles
 '
 ```
 
 `passwd schan` must run through `nixos-enter --root /mnt` (the live installer
-has no `schan` account) and does not echo characters while typing.
-`efiInstallAsRemovable = true` and `thunderbolt` in initrd let you test-boot
-`nova` from the ACASIS enclosure before opening the ThinkPad.
+has no `schan` account) and does not echo characters while typing. Setting
+`origin` to `$UPSTREAM` avoids a broken remote after the installer checkout is
+gone. Lanzaboote writes `\EFI\BOOT\BOOTX64.EFI` onto both ESPs (with
+`canTouchEfiVariables = false` so host NVRAM stays untouched), and `thunderbolt`
+in initrd lets you test-boot `nova` from the ACASIS enclosure (with Secure Boot
+still disabled) before opening the ThinkPad.
 
 ## Phase 4: Swap drives and migrate user data read-only
 
@@ -338,14 +358,19 @@ has no `schan` account) and does not echo characters while typing.
      - `org.videolan.VLC/config/vlc/` -> `~/.config/vlc/`
      - `com.interversehq.qView/config/qView/` -> `~/.config/qView/`
      - `com.sleepfiles.OSCAR/config/OSCAR_Team/` -> `~/.config/OSCAR_Team/`
+       (OSCAR 2.x reads `OSCAR 2.0.conf` and keeps its SQLite database in its
+       own `~/Documents/OSCAR20_Data`; let its first-launch wizard migrate from
+       `~/Documents/OSCAR_Data`)
      - `org.kde.okular/data/okular/docdata/` -> `~/.local/share/okular/docdata/`
      - `org.audacityteam.Audacity/{config,data}/audacity/` ->
        `~/.config/audacity/` and `~/.local/share/audacity/`
      - `org.mozilla.vpn/{config/mozilla,data/Mozilla}` -> `~/.config/mozilla/`
        and `~/.local/share/Mozilla/`
      - `org.signal.Signal/config/Signal/` -> `~/.config/Signal/`
-   - **Secrets and local state:** `~/.ssh/`, `~/.gnupg/`, `~/.password-store/`,
-     `~/.pki/`, `~/.dvdcss/`, `~/.config/gh/`, `~/.config/rclone/rclone.conf`,
+   - **Secrets and local state:** `~/.ssh/`, `~/.gnupg/` (remove stale
+     cross-host `.#lk*.worldmind.*` / `pubring.db.lock` lockfiles if copied from
+     a running GnuPG host), `~/.password-store/`, `~/.pki/`, `~/.dvdcss/`,
+     `~/.config/gh/`, `~/.config/rclone/rclone.conf`,
      `~/.config/git/local.config`, `~/.config/nix/local.conf`,
      `~/.config/fish/secrets.fish`, `~/.config/emacs/custom.el`,
      `~/.config/{Bazecor,solaar,qalculate,ghidra,kdeconnect}/`,
@@ -370,25 +395,33 @@ has no `schan` account) and does not echo characters while typing.
 
 ## First boot after the physical SSD swap
 
-Before booting `nova` from the internal ThinkPad M.2 slots, press **F1** at
-power-on and set **Security -> Secure Boot -> Disabled** (`worldmind`'s BIOS
-`N4EET27W` ships with Secure Boot enabled, and GRUB's `\EFI\BOOT\BOOTX64.EFI` is
-unsigned). Re-enable Secure Boot after hardware bring-up using Lanzaboote below.
+Run these steps once `nova` boots natively from the internal ThinkPad M.2 slots
+(with BIOS Secure Boot disabled until keys are enrolled below):
 
-Run these steps once `nova` boots natively from the internal ThinkPad M.2 slots:
-
-1. Pull the latest `dotfiles`, remove any stale Kinoite `~/.gnupg/` store links
-   copied from `worldmind`, and switch both NixOS and Home Manager:
+1. On a **fresh Lanzaboote install**, pull `dotfiles`, remove any stale Kinoite
+   `~/.gnupg/` store links copied from `worldmind`, verify Secure Boot signing
+   keys exist (required by `lanzabooteKeysPresent`), and switch NixOS and Home
+   Manager (fail-closed). If migrating an existing GRUB `nova` install instead,
+   follow the ESP free-space preflight in **Enable UEFI Secure Boot with
+   Lanzaboote** below before running `nixos-rebuild switch`:
 
    ```fish
-   cd ~/dotfiles; and git pull --ff-only
-   for f in ~/.gnupg/gpg.conf ~/.gnupg/gpg-agent.conf
-     if test -L $f; and not test -e $f
-       rm $f
+   function nova_first_boot_switch
+     cd ~/dotfiles; or return 1
+     git pull --ff-only; or return 1
+     for f in ~/.gnupg/gpg.conf ~/.gnupg/gpg-agent.conf
+       if test -L $f; and not test -e $f
+         rm $f; or return 1
+       end
      end
+     if not sudo test -f /var/lib/sbctl/keys/db/db.key -a -f /var/lib/sbctl/keys/db/db.pem
+       sudo nix run --no-update-lock-file ~/dotfiles#nixosConfigurations.nova.pkgs.sbctl -- create-keys; or return 1
+     end
+     sudo nixos-rebuild switch --flake ~/dotfiles#nova --show-trace --no-update-lock-file; or return 1
+     home-manager switch --flake ~/dotfiles --show-trace --no-update-lock-file; or return 1
    end
-   sudo nixos-rebuild switch --flake ~/dotfiles#nova --show-trace --no-update-lock-file
-   home-manager switch --flake ~/dotfiles --show-trace --no-update-lock-file
+   nova_first_boot_switch
+   functions -e nova_first_boot_switch
    ```
 
 2. Verify hardware bring-up on the ThinkPad P1 Gen 8:
@@ -402,43 +435,134 @@ Run these steps once `nova` boots natively from the internal ThinkPad M.2 slots:
    - Apps: verify Firefox Nightly opens `bzpsjv0b.default-nightly`, Thunderbird
      opens `rb709rf3.default-release`, Plasma Browser Integration + Mozilla VPN
      native messaging hosts connect, Chromium/Bazecor/Signal run natively on
-     Wayland (`NIXOS_OZONE_WL=1`), and re-pick `~/Pictures/6rIHE2YR.png` as
-     desktop wallpaper if panel creation reset it.
-   - Verify native Zoom (`zoom`) on Wayland and Fcitx 5 input; wrap with
-     `QT_QPA_PLATFORM=wayland` / `QT_IM_MODULE=fcitx` only if it falls back to
-     XWayland.
+     Wayland (`NIXOS_OZONE_WL=1`), Zoom renders sharp under Wayland with
+     `xwayland=false` and Fcitx 5 (wrapped by `desktop-apps/default.nix`; set
+     `ZOOM_XWAYLAND=1` only to opt out), re-enable battery percentage in the
+     Battery tray settings after any panel rebuild, and re-pick
+     `~/Pictures/6rIHE2YR.png` as desktop wallpaper if panel creation reset it.
 3. Proceed to Phase 5 below once `nova` is running on internal SSDs with normal
    thermals to seed `~/box` and arm `rclone-box-bisync.timer` and
    `rclone-box-org-bisync.timer`.
 
-### Optional post-bringup: re-enable Secure Boot with Lanzaboote
+### Enable UEFI Secure Boot with Lanzaboote
 
-Once `nova` runs cleanly on real hardware, you can replace mirrored GRUB with
-`systemd-boot` and signed UKIs via `github:nix-community/lanzaboote/v1.2.0`
-(compatible with NixOS 26.11) without losing dual-ESP redundancy:
+`nixos/hosts/nova/hardware.nix` configures dual-ESP Lanzaboote (`v1.2.0`) on
+`/boot` and `/boot-fallback` (`configurationLimit = 8`,
+`pkiBundle = "/var/lib/sbctl"`, `canTouchEfiVariables = false`), keeping
+`measuredBoot` and `autoEnrollKeys` off for dual-ESP safety (Lanzaboote issues
+#649 and #651) while signing `fwupd`'s EFI capsule updater automatically. NixOS
+26.11's kernel configuration leaves `CONFIG_MODULE_SIG_FORCE` unset and sets
+`CONFIG_LOCK_DOWN_KERNEL_FORCE_NONE=y`, so out-of-tree `bcachefs.ko.xz` is
+expected to load under enforced Secure Boot (verify on the first enforced boot
+in step 5).
 
-1. Add `lanzaboote` to `flake.nix` (`inputs.nixpkgs.follows = "nixpkgs-nixos"`),
-   add `pkgs.sbctl`, and switch `nixos/hosts/nova/hardware.nix` from
-   `boot.loader.grub.*` to `boot.loader.efi.canTouchEfiVariables = true`,
-   `boot.loader.systemd-boot.enable = lib.mkForce false`, and
-   `boot.lanzaboote = { enable = true; pkiBundle = "/var/lib/sbctl"; configurationLimit = 10; extraEfiSysMountPoints = ["/boot-fallback"]; };`.
-   Keep `system.preSwitchChecks.mirroredEspMounted` and skip
-   `measuredBoot.enable` and `autoEnrollKeys` on a dual-ESP layout (Lanzaboote
-   issues #649 and #651).
-2. Generate keys (`sudo sbctl create-keys`), run
-   `sudo nixos-rebuild switch --flake ~/dotfiles#nova`, and confirm both ESPs
-   pass `sudo sbctl verify`.
-3. Reboot into ThinkPad BIOS (**F1 -> Security -> Secure Boot -> Reset to Setup
-   Mode**), boot back into `nova`, and enroll your keys while keeping
-   Microsoft's UEFI/Option-ROM certificates so ThinkPad firmware and the 512 GB
-   Fedora Kinoite rollback SSD keep booting:
+1. **Preflight both ESPs, create keys, and switch** (fail-closed, when migrating
+   an existing GRUB `nova` install): GRUB stores kernels and initrds under
+   `<ESP>/kernels/` (up to ~1.3 GB with 10 generations), and `lzbt` does not
+   prune GRUB directories. Verify both ESPs are mounted and have at least 1.2
+   GiB free before `nixos-rebuild switch` runs:
 
    ```fish
-   sudo sbctl enroll-keys --microsoft
+   function nova_lanzaboote_migrate
+     df -h /boot /boot-fallback; or return 1
+     sudo du -xh --max-depth=1 /boot /boot-fallback; or return 1
+     for esp in /boot /boot-fallback
+       mountpoint -q $esp; or begin
+         echo "Refusing migration: $esp is not mounted." >&2
+         return 1
+       end
+       set -l avail (df --output=avail -B1 $esp | tail -n1 | string trim)
+       if test $avail -lt 1288490188
+         echo "Refusing migration: $esp has less than 1.2 GiB free ($avail bytes)." >&2
+         echo "Prune old GRUB generations first, then re-run:" >&2
+         echo "  sudo nix-env -p /nix/var/nix/profiles/system --delete-generations +2" >&2
+         echo "  sudo /run/current-system/bin/switch-to-configuration boot" >&2
+         return 1
+       end
+     end
+     if not sudo test -f /var/lib/sbctl/keys/db/db.key -a -f /var/lib/sbctl/keys/db/db.pem
+       sudo nix run --no-update-lock-file ~/dotfiles#nixosConfigurations.nova.pkgs.sbctl -- create-keys; or return 1
+     end
+     sudo nixos-rebuild switch --flake ~/dotfiles#nova --show-trace --no-update-lock-file; or return 1
+   end
+   nova_lanzaboote_migrate
+   functions -e nova_lanzaboote_migrate
    ```
 
-4. Re-enable **Secure Boot** in BIOS and verify `bootctl status` reports
-   `Secure Boot: enabled (user)` and `sudo sbctl status` reports enabled.
+2. **Verify signatures on BOTH ESPs:** pass `ESP_PATH` explicitly for each ESP
+   so neither check depends on `sbctl`'s default ESP probe:
+
+   ```fish
+   sudo env ESP_PATH=/boot sbctl verify
+   sudo env ESP_PATH=/boot-fallback sbctl verify
+   sudo ls -lh /boot/EFI/BOOT/BOOTX64.EFI /boot-fallback/EFI/BOOT/BOOTX64.EFI
+   ```
+
+   Ignore unsigned GRUB-era `<ESP>/kernels/*` files for now — they are removed
+   in step 3. Confirm every `EFI/BOOT/BOOTX64.EFI`,
+   `EFI/systemd/systemd-bootx64.efi`, and `EFI/Linux/nixos-generation-*.efi` on
+   **both** `/boot` and `/boot-fallback` reports signed.
+
+3. **Test-boot BOTH NVMe drives with Secure Boot still disabled**, then clean
+   GRUB leftovers from both ESPs:
+   - Reboot normally into `systemd-boot` from NVMe 0, then reboot again and use
+     ThinkPad **F12** to boot explicitly from NVMe 1. After **each** boot,
+     compare the reported loader partition UUID against `NOVA_ESP0` and
+     `NOVA_ESP1` so a silent fallback to NVMe 0 cannot mask a broken NVMe 1 ESP:
+
+     ```fish
+     blkid -s LABEL -s PARTUUID /dev/disk/by-label/NOVA_ESP0 /dev/disk/by-label/NOVA_ESP1
+     bootctl status | grep -E 'Current Boot Loader Entry|Partition UUID|Secure Boot'
+     ```
+
+   - Once both drives boot `systemd-boot` cleanly (each reporting its own
+     `PARTUUID`), remove stale unsigned GRUB directories (`grub/` **and**
+     `kernels/`) on both ESPs so the 8-generation 2 GiB budget holds:
+
+     ```fish
+     sudo rm -rf /boot/grub /boot/kernels /boot-fallback/grub /boot-fallback/kernels
+     df -h /boot /boot-fallback
+     ```
+
+   - **Rollback if `systemd-boot` fails to boot:** boot the `nova-installer`
+     USB, unlock and mount `/` + `/boot` + `/boot-fallback`, and force GRUB
+     reinstallation with `NIXOS_INSTALL_BOOTLOADER=1` (without it,
+     `install-grub.pl` sees matching `<ESP>/grub/state` and skips rewriting
+     `BOOTX64.EFI`):
+
+     ```bash
+     sudo nixos-enter --root /mnt -c \
+       'NIXOS_INSTALL_BOOTLOADER=1 /nix/var/nix/profiles/system-<last-grub-gen>-link/bin/switch-to-configuration boot'
+     ```
+
+4. **Enter UEFI Setup Mode and enroll keys:**
+   - Reboot into ThinkPad BIOS (**F1 -> Security -> Secure Boot**), enable
+     **Secure Boot**, and choose **Reset to Setup Mode** (do **not** choose
+     _Clear All Secure Boot Keys_, which drops `dbx`). Keep **Allow Microsoft
+     3rd Party UEFI CA** enabled. Save and exit (**F10**).
+   - Boot back into `nova`, confirm Setup Mode is active, and enroll your keys
+     while preserving Microsoft's UEFI/Option-ROM certificates so ThinkPad
+     firmware and the 512 GB Fedora Kinoite rollback SSD keep booting:
+
+     ```fish
+     sudo sbctl status
+     sudo sbctl enroll-keys --microsoft
+     ```
+
+5. **Confirm enforcement on BOTH drives:** reboot normally and once via **F12**
+   from NVMe 1 (plus test the `degraded` entry on a rehearsal or after swap),
+   verifying each drive's `PARTUUID` and Secure Boot enforcement:
+
+   ```fish
+   blkid -s LABEL -s PARTUUID /dev/disk/by-label/NOVA_ESP0 /dev/disk/by-label/NOVA_ESP1
+   bootctl status | grep -E 'Current Boot Loader Entry|Partition UUID|Secure Boot|TPM2'
+   sudo sbctl status
+   ```
+
+   Once enforced Secure Boot works on both drives, keep an encrypted offline
+   backup of `/var/lib/sbctl` (the signing keys are machine-local state outside
+   Git and the Nix store) and avoid rolling back to pre-Lanzaboote GRUB
+   generations while Secure Boot is enforced.
 
 ## Phase 5: Seed Box and arm two-way `bisync`
 
@@ -499,8 +623,8 @@ Run inside `tmux` after `nova` runs on its internal SSDs:
 ## Dead-drive replacement
 
 1. Boot from the surviving SSD's UEFI fallback (`\EFI\BOOT\BOOTX64.EFI`) and
-   pick the **`degraded`** GRUB specialisation (`degraded=very` on `/`; `nofail`
-   skips the missing ESP).
+   pick the **`degraded`** specialisation UKI in `systemd-boot` (`degraded=very`
+   on `/`; `nofail` skips the missing ESP).
 2. Power off, replace the failed SSD with a blank 4 TB SSD, and boot back into
    `degraded`.
 3. Rebuild both partitions on the replacement drive:
@@ -511,7 +635,7 @@ Run inside `tmux` after `nova` runs on its internal SSDs:
      `sudo /nix/var/nix/profiles/system/bin/switch-to-configuration boot`
      offline). Never run `/run/current-system/bin/switch-to-configuration` from
      a `degraded` boot — it points at the `degraded` specialisation and would
-     make it the default GRUB entry.
+     make it the default boot entry.
    - Add Partition 2 (`sudo bcachefs device add --label=nvmeX / <new-part2>`),
      find the dead index with `bcachefs fs usage /`, remove it
      (`sudo bcachefs device remove --force <dead-idx> /`), and wait for
@@ -519,8 +643,8 @@ Run inside `tmux` after `nova` runs on its internal SSDs:
 4. `bcachefs reconcile` restores 2-replica data from the surviving SSD; files
    marked `data_replicas=1` (`~/vms`, `~/src/kernel-builds`) that lived only on
    the failed SSD must be restored or rebuilt separately.
-5. Reboot into the default GRUB entry (not `degraded`) and confirm normal
-   two-disk mount.
+5. Reboot into the default `systemd-boot` entry (not `degraded`) and confirm
+   normal two-disk mount.
 
 Mirroring protects against single-drive failure and bit-rot, not theft, physical
 loss, or synced deletions. Keep periodic encrypted off-device backups for

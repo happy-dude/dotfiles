@@ -115,16 +115,22 @@ and installs StyLua's config under `~/.config/stylua`.
 
 - **`desktop-apps/`** owns native user-space desktop apps on NixOS profiles
   without Flatpak (`isNixOS && !hasFlatpak`, i.e. `schan@nova`), including
-  `firefox`, `firefox-nightly-bin`, `thunderbird`, `ungoogled-chromium`,
-  `zoom-us`, `qview`, `vlc`, `libreoffice-qt`, `transmission_4-qt`, `audacity`,
-  and `oscar`. Its `registerNativeDesktopMimeDefaults` activation hook sets
-  default handlers via `xdg-mime` so `~/.config/mimeapps.list` stays a writable
-  regular file shared with KDE System Settings and `emacs/default.nix`'s
-  `registerOrgProtocol`; declared MIME types are reasserted on every switch.
+  `audacity`, `bazecor`, `firefox`, `firefox-nightly-bin`, `libreoffice-qt`,
+  `oscar`, `qview`, `signal-desktop`, `thunderbird`, `transmission_4-qt`,
+  `ungoogled-chromium`, `vlc`, and a Wayland/Fcitx-wrapped `zoom` (`zoom-us`,
+  whose launcher prepares `~/.config/zoomus.conf` with `xwayland=false` unless
+  `ZOOM_XWAYLAND=1`). It also links `~/.mozilla/native-messaging-hosts/` to
+  NixOS-owned manifests under `/run/current-system/sw/lib/mozilla/` so
+  standalone Firefox builds find Plasma Browser Integration and Mozilla VPN. Its
+  `registerNativeDesktopMimeDefaults` activation hook sets default handlers via
+  `xdg-mime` so `~/.config/mimeapps.list` stays a writable regular file shared
+  with KDE System Settings and `emacs/default.nix`'s `registerOrgProtocol`;
+  declared MIME types are reasserted on every switch.
 - **`nixos/`** owns NixOS 26.11 host configurations (`nixos/hosts/nova/` for the
   host and `nova-installer` live ISO) and shared system modules under
   `nixos/modules/` (`fedora-defaults.nix`, `desktop-plasma.nix`,
-  `apps-system.nix`), pinned separately via `nixpkgs-nixos`.
+  `apps-system.nix`), pinned separately via `nixpkgs-nixos`, plus dual-ESP
+  Lanzaboote Secure Boot (with machine-local signing keys in `/var/lib/sbctl`).
   `lib/host-guard.nix` and `lib/profile.nix` enforce `isNixOS` against
   `/etc/NIXOS` before link changes.
 - **`zed/`** is a Home Manager module that installs `pkgs.zed-editor`
@@ -419,26 +425,28 @@ guidance detectable.
   settings, while `lua/init.lua` is the Neovim entry point, required from
   `after/plugin/dotfiles.lua` once every package is on the runtimepath; the
   vimrc never loads packages itself. There is no vim-plug checkout or mutable
-  plugin updater. The `vim-startup` check loads each profile's Vim configuration
-  in silent Ex mode and fails on any recorded error.
+  plugin updater. The `vim-startup` check loads each distinct profile Vim
+  configuration (deduplicated automatically by Nix derivation inputs) in silent
+  Ex mode and fails on any recorded error.
 - Home Manager builds Tree-sitter parsers and queries in `vim/default.nix`,
   including an explicit `org.so` from `tree-sitter-org-nvim` because
   `nvim-treesitter.withAllGrammars` omits it. The `neovim-profile` flake check
-  runs each profile's evaluated Neovim package, configuration, plugin pack,
-  parsers, and queries. It opens a real Org file, verifies that Orgmode is
-  configured before its filetype hook and that the buffer parses, and runs the
-  CodeCompanion, startup colorscheme, and MatchTag tests. Home Manager also
-  builds the RustOwl server and matching optional Neovim client, CoC plus its
-  extensions, and all formatter, helper, and language-server executables.
-  `flake.lock` and the locked Nixpkgs revision determine editor updates. Do not
-  run mutable plugin, parser, CoC extension, or vim-go binary update commands.
-  Vim and Neovim retain backup, swap, and persistent undo for ordinary files,
-  but exclude the credential paths in `lib/sensitive-paths.nix`, also when a
-  name is a local alias of one or a buffer's filename changes. `.aws`, `.gnupg`,
-  `.kube`, `.password-store`, and `.ssh` are matched as a directory at any depth
-  of a path; the other entries are matched under the home directory,
-  `~/.config`, or an absolute `XDG_CONFIG_HOME`. These guards prevent future
-  state copies; they do not erase existing copies.
+  runs each distinct evaluated Neovim package, configuration, plugin pack,
+  parsers, and queries (likewise deduplicated by Nix derivation inputs). It
+  opens a real Org file, verifies that Orgmode is configured before its filetype
+  hook and that the buffer parses, and runs the CodeCompanion, startup
+  colorscheme, and MatchTag tests. Home Manager also builds the RustOwl server
+  and matching optional Neovim client, CoC plus its extensions, and all
+  formatter, helper, and language-server executables. `flake.lock` and the
+  locked Nixpkgs revision determine editor updates. Do not run mutable plugin,
+  parser, CoC extension, or vim-go binary update commands. Vim and Neovim retain
+  backup, swap, and persistent undo for ordinary files, but exclude the
+  credential paths in `lib/sensitive-paths.nix`, also when a name is a local
+  alias of one or a buffer's filename changes. `.aws`, `.gnupg`, `.kube`,
+  `.password-store`, and `.ssh` are matched as a directory at any depth of a
+  path; the other entries are matched under the home directory, `~/.config`, or
+  an absolute `XDG_CONFIG_HOME`. These guards prevent future state copies; they
+  do not erase existing copies.
 - CoC loads in both editors and owns LSP, diagnostics, completion, navigation,
   and format-on-save. `vim/.vim/coc-settings.json` is the sorted language-server
   and format-on-save matrix (keep object keys sorted while preserving semantic
