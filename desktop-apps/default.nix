@@ -13,6 +13,28 @@
   inherit (config.dotfiles.profile) hasFlatpak isNixOS;
   useNativeApps = isNixOS && !hasFlatpak;
   system = pkgs.stdenv.hostPlatform.system;
+  # Zoom defaults to XWayland (blurry under fractional scaling) and
+  # needs QT_IM_MODULE=fcitx for its bundled Qt6 Fcitx 5 plugin.
+  zoomWayland = pkgs.symlinkJoin {
+    name = "zoom-${pkgs.zoom-us.version}";
+    paths = [pkgs.zoom-us];
+    nativeBuildInputs = [pkgs.makeWrapper];
+    postBuild = ''
+      for bin in zoom zoom-us; do
+        rm "$out/bin/$bin"
+        makeWrapper "${pkgs.zoom-us}/bin/$bin" "$out/bin/$bin" \
+          --run 'if [ -n "''${WAYLAND_DISPLAY:-}" ]; then
+            export QT_QPA_PLATFORM="''${QT_QPA_PLATFORM:-wayland}"
+            cfg="''${XDG_CONFIG_HOME:-$HOME/.config}/zoomus.conf"
+            if [ -w "$cfg" ]; then
+              ${pkgs.gnused}/bin/sed -i \
+                "s/^xwayland=true$/xwayland=false/" "$cfg"
+            fi
+          fi' \
+          --set-default QT_IM_MODULE fcitx
+      done
+    '';
+  };
   # Set default handlers with `xdg-mime` so `~/.config/mimeapps.list` stays a
   # regular file writable by KDE System Settings and `emacs/default.nix`'s
   # `registerOrgProtocol` (`xdg.mimeApps` would symlink it read-only).
@@ -106,9 +128,9 @@ in {
       transmission_4-qt
       ungoogled-chromium
       vlc
-      zoom-us
     ])
     ++ [
+      zoomWayland
       inputs.firefox-nightly.packages.${system}.firefox-nightly-bin
     ]
   );
