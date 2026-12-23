@@ -78,6 +78,7 @@
     shell = pkgs.fish;
     extraGroups = [
       "dialout"
+      "gamemode"
       "kvm"
       "libvirtd"
       "networkmanager"

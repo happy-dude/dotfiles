@@ -32,6 +32,7 @@
   schanGroups = cfg.users.users.schan.extraGroups or [];
   requiredGroups = [
     "dialout"
+    "gamemode"
     "kvm"
     "libvirtd"
     "networkmanager"
@@ -97,6 +98,8 @@
     "nova: programs.ssh.startAgent must be enabled for AddKeysToAgent SSH workflows"
     ++ lib.optional (!cfg.programs.gamemode.enable)
     "nova: programs.gamemode must be enabled for Steam"
+    ++ lib.optional (!((cfg.hardware.bluetooth.settings.General or {}).Experimental or false))
+    "nova: bluetooth Experimental must be enabled for BT battery"
     ++ lib.optional (!cfg.services.displayManager.plasma-login-manager.enable || cfg.services.displayManager.sddm.enable)
     "nova: display manager must use plasma-login-manager (not sddm)"
     ++ lib.optional (cfg.security.pam.services.login.fprintAuth || !cfg.security.pam.services."kde-fingerprint".fprintAuth || !cfg.security.pam.services.sudo.fprintAuth || !cfg.security.pam.services."polkit-1".fprintAuth)
