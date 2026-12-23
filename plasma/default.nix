@@ -375,6 +375,9 @@ in {
 
         kded5rc."Module-device_automounter".autoload = false;
 
+        # Power Bluetooth on at login instead of remembering off.
+        bluedevilglobalrc.General.launchState = "enable";
+
         # Sunset to sunrise at the location geoclue reports, falling back to
         # knighttimed's fixed 06:00 and 18:00 when no location is available.
         knighttimerc = {
@@ -497,8 +500,6 @@ in {
       file."Downloads/.directory" = lib.recursiveUpdate dolphinView {
         Dolphin = {
           GroupRole = "type";
-          GroupedSorting = true;
-          SortFoldersFirst = false;
           SortRole = "modificationtime";
           SortOrder = 1; # newest first
         };

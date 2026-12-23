@@ -17,6 +17,7 @@
         ".config/arkrc" = configFile.arkrc;
         ".config/baloofilerc" = configFile.baloofilerc;
         ".config/baloofileinformationrc" = configFile.baloofileinformationrc;
+        ".config/bluedevilglobalrc" = configFile.bluedevilglobalrc;
         ".config/dolphinrc" = configFile.dolphinrc;
         ".config/emaildefaults" = configFile.emaildefaults;
         ".config/kcminputrc" = configFile.kcminputrc;
@@ -120,9 +121,12 @@
         test "$(kreadconfig6 --file "$PWD/.config/dolphinrc" --group DetailsMode --key PreviewSize)" = 22
         test "$(kreadconfig6 --file "$PWD/.config/ktrashrc" --group ${lib.escapeShellArg "${config.xdg.dataHome}/Trash"} --key Percent)" = 10
         test "$(kreadconfig6 --file "$PWD/.config/ktrashrc" --group ${lib.escapeShellArg "${config.xdg.dataHome}/Trash"} --key UseSizeLimit)" = true
-        test "$(kreadconfig6 --file "$PWD/Downloads/.directory" --group Dolphin --key GroupedSorting)" = true
-        test "$(kreadconfig6 --file "$PWD/Downloads/.directory" --group Dolphin --key SortFoldersFirst)" = false
+        test "$(kreadconfig6 --file "$PWD/.config/bluedevilglobalrc" --group General --key launchState)" = enable
+        test "$(kreadconfig6 --file "$PWD/Downloads/.directory" --group Dolphin --key GroupedSorting)" = false
+        test "$(kreadconfig6 --file "$PWD/Downloads/.directory" --group Dolphin --key SortFoldersFirst)" = true
+        test "$(kreadconfig6 --file "$PWD/Downloads/.directory" --group Dolphin --key GroupRole)" = type
         test "$(kreadconfig6 --file "$PWD/Downloads/.directory" --group Dolphin --key SortRole)" = modificationtime
+        test "$(kreadconfig6 --file "$PWD/Downloads/.directory" --group Dolphin --key SortOrder)" = 1
         for file in ${lib.escapeShellArgs okularFiles}; do
           okular_key() { kreadconfig6 --file "$PWD/$file" --group "$1" --key "$2"; }
           test "$(okular_key 'Core Performance' MemoryLevel)" = Greedy
