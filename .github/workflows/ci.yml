@@ -38,10 +38,18 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Free runner disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
+
       - name: Install Nix
         uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          # Serialize concurrent Nix builds so cold ghostty and libghostty-vt
+          # Zig builds do not link simultaneously and OOM 16 GB runners.
+          extra_nix_config: |
+            max-jobs = 1
+            cores = 0
 
       - name: Restore the Nix store
         uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
