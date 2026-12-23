@@ -96,14 +96,22 @@
   environment.systemPackages = with pkgs; [
     bcachefs-tools
     ddcutil
+    dnsutils
     efibootmgr
     exfatprogs
+    file
     git
     libva-utils
+    lsof
     ntfs3g
     nvme-cli
     pciutils
+    poppler-utils
+    smartmontools
+    unzip
     usbutils
     vim
+    wget
+    zip
   ];
 }

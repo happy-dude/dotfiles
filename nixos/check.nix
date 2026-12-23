@@ -142,8 +142,16 @@
         lib.optional (!(hasPkg pkg cfg.environment.systemPackages))
         "nova: environment.systemPackages must include ${pkg}"
     ) [
+      "bind"
       "ddcutil"
       "exfatprogs"
+      "file"
+      "lsof"
+      "poppler-utils"
+      "smartmontools"
+      "unzip"
+      "wget"
+      "zip"
       "hunspell-dict-en-us-wordlist"
       "kcharselect"
       "kdialog"
