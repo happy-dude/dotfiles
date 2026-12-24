@@ -84,8 +84,6 @@
     "Main View".ShowLeftPanel = false;
     PageView.MouseMode = "TextSelect";
   };
-  okularAppId = "org.kde.okular";
-  hasFlatpakOkular = lib.any (app: (app.appId or null) == okularAppId) (config.services.flatpak.packages or []);
   # Dolphin view properties, in the .directory format of Dolphin 25.12
   # (src/views/viewproperties.cpp). With GlobalViewProps off, a folder
   # without saved settings of its own falls back to view_properties/global;
@@ -131,7 +129,7 @@ in {
 
       panels = lib.optionals profile.managePlasmaPanels (import ./panels.nix {
         inherit lib;
-        inherit (profile) hasFlatpak isNixOS;
+        inherit (profile) isNixOS;
       });
 
       # Plasma copies these to GTK itself (settings.ini and
@@ -294,15 +292,13 @@ in {
             ShowDesktopMode = 1;
           };
           # KWin launches whichever Fcitx owns the Wayland frontend: NixOS
-          # system profile, generic-Linux /usr package, or Home Manager.
+          # system profile when `hostFcitx` holds, else Home Manager.
           Wayland = {
             InputMethod = {
               value =
-                if !profile.hostFcitx
-                then "${config.home.profileDirectory}/share/applications/fcitx5-wayland-launcher.desktop"
-                else if profile.isNixOS
+                if profile.hostFcitx
                 then "/run/current-system/sw/share/applications/fcitx5-wayland-launcher.desktop"
-                else "/usr/share/applications/fcitx5-wayland-launcher.desktop";
+                else "${config.home.profileDirectory}/share/applications/fcitx5-wayland-launcher.desktop";
               shellExpand = true;
             };
             VirtualKeyboardEnabled = true;
@@ -445,13 +441,7 @@ in {
         emaildefaults = {
           Defaults.Profile = "Default";
           PROFILE_Default = {
-            EmailClient = {
-              value =
-                if profile.hasFlatpak
-                then "org.mozilla.thunderbird.desktop"
-                else "thunderbird.desktop";
-              shellExpand = true;
-            };
+            EmailClient.value = "thunderbird.desktop";
             ServerType = "";
             TerminalClient = false;
           };
@@ -486,10 +476,6 @@ in {
           UseTimeLimit = false;
         };
       };
-
-      # Flatpak gives Okular its own XDG_CONFIG_HOME. As with the native
-      # part, merge just the declared keys into Okular's writable file.
-      file.".var/app/${okularAppId}/config/okularpartrc" = lib.mkIf hasFlatpakOkular okularPart;
 
       # Written in place, like configFile; activation resets the declared
       # keys. Dolphin stores a folder's own changes in its

@@ -66,17 +66,23 @@ a `[non-blocking]` stylistic preference, and explain important changes with a
 concrete example.
 
 For English prose, give each paragraph a clear point and use concrete nouns and
-verbs. Keep related words close, references unambiguous, and related ideas
-parallel. Prefer active voice when the actor matters; retain passive voice when
-it gives the right focus. Revise organization before phrasing, and cut filler or
+verbs. Put statements in positive form — say what something is or does rather
+than defining it by negation, while keeping real negative preconditions, limits,
+and contrasts where a reader could plausibly believe or do the negated half.
+Keep related words close, references unambiguous, and related ideas parallel.
+Prefer active voice when the actor matters; retain passive voice when it gives
+the right focus. Revise organization before phrasing, and cut filler or
 repetition without losing meaning, evidence, or uncertainty. Describe the final
 state and durable constraints in living documents, plans, and comments; omit
 discarded paths, removed-item changelogs, war stories, and meta-narration about
-document layout. Avoid punchy slogans, dramatic antithesis, and motivational
-filler; open with the current state and use plain descriptive headings. Explain
-unfamiliar abbreviations rather than taking shortcuts at the reader's expense.
-Do not impose English usage conventions on other languages or erase deliberate
-dialect or literary effects.
+document layout. Write complete, ordinary sentences and plain descriptive
+headings; avoid rhetorical `"It's X, not Y"` contrasts
+(`"This isn't a bug. It's a design flaw."`), dramatic micro-prose
+(`"He didn't answer. He didn't need to."`), choppy staccato fragment stacks
+(`"Silently. Efficiently. Without leaving a trace."`), punchy slogans, and
+motivational filler. Explain unfamiliar abbreviations rather than taking
+shortcuts at the reader's expense. Do not impose English usage conventions on
+other languages or erase deliberate dialect or literary effects.
 
 Make feedback specific to the text, not a judgment of its author. State what
 should change, the effect on a reader, and a useful alternative that satisfies
@@ -559,10 +565,10 @@ and `~/dotfiles/AGENTS.md`, with the `docs/` documents it lists, describes the
 repository they belong to. Read them rather than trusting any list reproduced in
 this prompt: the list here is a cache and the configuration is the fact.
 
-- **Hosts:** three Home Manager profiles (`schan` on Fedora Kinoite,
-  `schan@nova` on NixOS, and `stachan` on work Ubuntu) plus
-  `nixosConfigurations.nova` under `nixos/`. Home Manager's `--flake .` resolves
-  `<user>@<short-host>` before `<user>`; `nixos-rebuild` applies only on `nova`.
+- **Hosts:** two Home Manager profiles (`schan` on NixOS `nova`, and `stachan`
+  on work Ubuntu) plus `nixosConfigurations.nova` under `nixos/`. Home Manager's
+  `--flake .` resolves `<user>@<short-host>` before `<user>`; `nixos-rebuild`
+  applies only on `nova`.
 - **If a check calls for a tool that isn't installed:** confirm it really is
   absent by grepping `~/dotfiles/home.nix`, since the package list is long. Then
   say what the tool would settle and what you can conclude without it, rather

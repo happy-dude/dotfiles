@@ -8,6 +8,7 @@
   imports = [
     ./hardware.nix
     ../../modules/apps-system.nix
+    ../../modules/chromium.nix
     ../../modules/desktop-plasma.nix
     ../../modules/fedora-defaults.nix
   ];

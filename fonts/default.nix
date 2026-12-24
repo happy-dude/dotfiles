@@ -6,8 +6,9 @@
 }: let
   # Untagged text such as file names in Dolphin, save dialogs, and Ghostty
   # takes Chinese characters from whichever installed font fontconfig ranks
-  # first for the default family: on Kinoite with canto.hk's fonts installed,
-  # VF Cantonese for sans-serif and monospace and Symbola for serif.
+  # first for the default family: with canto.hk's fonts installed, VF Cantonese
+  # wins sans-serif and monospace and Symbola wins serif, so `cjkFallback` below
+  # overrides all three.
   cjkFallback = {
     serif = "Noto Serif CJK HK";
     sansSerif = "Noto Sans CJK HK";

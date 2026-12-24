@@ -1,4 +1,4 @@
-# Native user-space desktop applications for NixOS profiles without Flatpak.
+# Native user-space desktop applications for NixOS profiles.
 # System-integrated apps (Steam, Mozilla VPN, Okular) live in NixOS modules.
 # Note: Qt apps here follow `nixpkgs-unstable` (matching 26.11's Qt 6.12.1 at
 # branch time; move any app to `nixos/modules/desktop-plasma.nix` if future
@@ -10,13 +10,16 @@
   pkgs,
   ...
 }: let
-  inherit (config.dotfiles.profile) hasFlatpak isNixOS;
-  useNativeApps = isNixOS && !hasFlatpak;
+  inherit (config.dotfiles.profile) isNixOS;
+  useNativeApps = isNixOS;
   system = pkgs.stdenv.hostPlatform.system;
   # Prepare ~/.config/zoomus.conf for native Wayland (or flip it back to
-  # xwayland=true when ZOOM_XWAYLAND=1): seed on first launch, edit only
-  # writable non-symlink regular files (preserving inode on no-ops), and
-  # ignore write failures so config prep never blocks Zoom startup.
+  # xwayland=true when ZOOM_XWAYLAND=1): seed atomically via temp file + hard
+  # link on first launch (never exposing a partial file or clobbering a
+  # concurrent creator), update/dedupe/insert only `xwayland` inside `[General]`
+  # on writable non-symlink regular files (preserving inode on no-ops and
+  # leaving other sections untouched), and ignore write failures so config prep
+  # never blocks Zoom startup.
   zoomWaylandPrep = pkgs.writeShellScript "zoom-wayland-prep" ''
     set -u
     if [ -z "''${WAYLAND_DISPLAY:-}" ]; then
@@ -26,22 +29,75 @@
     cfg="$cfg_dir/zoomus.conf"
     if [ "''${ZOOM_XWAYLAND:-0}" = "1" ]; then
       want="true"
-      from="false"
     else
       want="false"
-      from="true"
     fi
     if [ ! -e "$cfg" ] && [ ! -L "$cfg" ]; then
       mkdir -p "$cfg_dir" 2>/dev/null || exit 0
-      printf '[General]\nxwayland=%s\n' "$want" > "$cfg" 2>/dev/null || true
-    elif [ -f "$cfg" ] && [ ! -L "$cfg" ] && [ -w "$cfg" ] \
-      && ${pkgs.gnugrep}/bin/grep -q "^xwayland=$from[[:space:]]*$" "$cfg"; then
-      ${pkgs.gnused}/bin/sed -i "s/^xwayland=$from[[:space:]]*$/xwayland=$want/" "$cfg" 2>/dev/null || true
+      tmp="$(umask 077 && ${pkgs.coreutils}/bin/mktemp "$cfg_dir/.zoomus.conf.seed.XXXXXX" 2>/dev/null)" || exit 0
+      if printf '[General]\nxwayland=%s\n' "$want" > "$tmp" 2>/dev/null; then
+        ${pkgs.coreutils}/bin/ln "$tmp" "$cfg" 2>/dev/null || true
+      fi
+      ${pkgs.coreutils}/bin/rm -f "$tmp" 2>/dev/null || true
+      exit 0
     fi
+    if [ ! -f "$cfg" ] || [ -L "$cfg" ] || [ ! -w "$cfg" ]; then
+      exit 0
+    fi
+    tmp="$(${pkgs.coreutils}/bin/mktemp "$cfg_dir/.zoomus.conf.XXXXXX" 2>/dev/null)" || exit 0
+    ${pkgs.gawk}/bin/awk -v want="$want" '
+      BEGIN { in_gen = 0; seen_gen = 0; seen_key = 0; changed = 0 }
+      /^[[:space:]]*\[[^]]+\][[:space:]]*$/ {
+        if (in_gen && !seen_key) {
+          print "xwayland=" want
+          seen_key = 1
+          changed = 1
+        }
+        in_gen = ($0 ~ /^[[:space:]]*\[General\][[:space:]]*$/)
+        if (in_gen) seen_gen = 1
+        print
+        next
+      }
+      in_gen && /^[[:space:]]*xwayland=/ {
+        if (seen_key) {
+          changed = 1
+          next
+        }
+        seen_key = 1
+        if ($0 != "xwayland=" want) {
+          print "xwayland=" want
+          changed = 1
+        } else {
+          print
+        }
+        next
+      }
+      { print }
+      END {
+        if (in_gen && !seen_key) {
+          print "xwayland=" want
+          changed = 1
+        } else if (!seen_gen) {
+          print "[General]"
+          print "xwayland=" want
+          changed = 1
+        }
+        exit(changed ? 0 : 3)
+      }
+    ' "$cfg" > "$tmp" 2>/dev/null
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
+      ${pkgs.coreutils}/bin/chmod --reference="$cfg" "$tmp" 2>/dev/null || true
+      ${pkgs.coreutils}/bin/mv -f "$tmp" "$cfg" 2>/dev/null || ${pkgs.coreutils}/bin/rm -f "$tmp" 2>/dev/null || true
+    else
+      ${pkgs.coreutils}/bin/rm -f "$tmp" 2>/dev/null || true
+    fi
+    exit 0
   '';
 
   # Zoom defaults to XWayland (blurry under fractional scaling) and needs
-  # QT_IM_MODULE=fcitx for its bundled Qt6 Fcitx 5 plugin.
+  # QT_IM_MODULE=fcitx for its bundled Qt6 Fcitx 5 plugin. When ZOOM_XWAYLAND=1
+  # is requested, force QT_QPA_PLATFORM=xcb even if the caller inherited wayland.
   zoomWayland = pkgs.symlinkJoin {
     name = "zoom-${pkgs.zoom-us.version}";
     paths = [pkgs.zoom-us];
@@ -57,7 +113,7 @@
         makeWrapper "${pkgs.zoom-us}/bin/$bin" "$out/bin/$bin" \
           --run 'if [ -n "''${WAYLAND_DISPLAY:-}" ]; then
             if [ "''${ZOOM_XWAYLAND:-0}" = "1" ]; then
-              export QT_QPA_PLATFORM="''${QT_QPA_PLATFORM:-xcb}"
+              export QT_QPA_PLATFORM=xcb
             else
               export QT_QPA_PLATFORM="''${QT_QPA_PLATFORM:-wayland}"
             fi
@@ -141,16 +197,34 @@
       ];
     }
   ];
+  verifyMimeDesktopsCmd = let
+    desktops = map (entry: entry.desktop) mimeDefaults;
+  in ''
+    if [ -n "''${newGenPath:-}" ]; then
+      for desktop in ${lib.escapeShellArgs desktops}; do
+        if [ ! -e "$newGenPath/home-path/share/applications/$desktop" ] \
+          && [ ! -e "/run/current-system/sw/share/applications/$desktop" ]; then
+          echo "desktop-apps: missing declared MIME handler desktop entry: $desktop" >&2
+          exit 1
+        fi
+      done
+    fi
+  '';
   registerMimeCmd = entry: ''
     $DRY_RUN_CMD ${pkgs.xdg-utils}/bin/xdg-mime default \
       ${lib.escapeShellArg entry.desktop} \
       ${lib.escapeShellArgs entry.types}
   '';
 in {
+  imports = [
+    ./chromium.nix
+  ];
+
   home.packages = lib.optionals useNativeApps (
     (with pkgs; [
       audacity
       bazecor
+      bitwarden-cli
       firefox
       libreoffice-qt
       oscar
@@ -158,7 +232,6 @@ in {
       signal-desktop
       thunderbird
       transmission_4-qt
-      ungoogled-chromium
       vlc
     ])
     ++ [
@@ -180,6 +253,12 @@ in {
       config.lib.file.mkOutOfStoreSymlink
       "/run/current-system/sw/lib/mozilla/native-messaging-hosts/mozillavpn.json";
   };
+
+  # Preflight declared `.desktop` IDs before `checkLinkTargets` so a renamed
+  # upstream desktop file refuses activation before any profile link changes.
+  home.activation.checkNativeDesktopMimeHandlers = lib.mkIf useNativeApps (
+    lib.hm.dag.entryBefore ["checkLinkTargets"] verifyMimeDesktopsCmd
+  );
 
   home.activation.registerNativeDesktopMimeDefaults = lib.mkIf useNativeApps (
     lib.hm.dag.entryAfter ["linkGeneration"] (

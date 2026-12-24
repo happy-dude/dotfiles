@@ -88,8 +88,8 @@ jobs:
           ghostty_raw=$(
             nix eval --no-update-lock-file --raw .#homeConfigurations --apply '
               h: let
-                g = h."schan@nova".config.programs.ghostty.package;
-                gs = h.schan.config.programs.ghostty.package;
+                g = h.schan.config.programs.ghostty.package;
+                gs = h.stachan.config.programs.ghostty.package;
               in builtins.concatStringsSep "\n" [
                 (g.drvPath + "^out")
                 (g.terminfo.drvPath + "^terminfo")
@@ -106,27 +106,27 @@ jobs:
           source_raw=$(
             nix eval --no-update-lock-file --raw .#homeConfigurations --apply '
               h: let
-                nova = h."schan@nova".config;
                 schan = h.schan.config;
+                stachan = h.stachan.config;
                 findKwi = cfg:
                   builtins.head (builtins.filter (
                     p: (p.pname or (builtins.parseDrvName (p.name or "")).name) == "kwi"
                   ) cfg.home.packages);
                 parsersDrv = builtins.head (builtins.attrNames (
-                  builtins.getContext (toString nova.xdg.dataFile."nvim/site/parser".source)
+                  builtins.getContext (toString schan.xdg.dataFile."nvim/site/parser".source)
                 ));
                 pluginsDrv = builtins.head (builtins.attrNames (
                   builtins.getContext (
-                    toString (builtins.getAttr (nova.home.homeDirectory + "/.local/share/nvim/site/pack/hm") nova.home.file).source
+                    toString (builtins.getAttr (schan.home.homeDirectory + "/.local/share/nvim/site/pack/hm") schan.home.file).source
                   )
                 ));
               in builtins.concatStringsSep "\n" [
-                ((findKwi nova).drvPath + "^out")
                 ((findKwi schan).drvPath + "^out")
-                (nova.programs.neovim.finalPackage.drvPath + "^out")
+                ((findKwi stachan).drvPath + "^out")
+                (schan.programs.neovim.finalPackage.drvPath + "^out")
                 (parsersDrv + "^out")
                 (pluginsDrv + "^out")
-                (nova.programs.emacs.finalPackage.drvPath + "^out")
+                (schan.programs.emacs.finalPackage.drvPath + "^out")
               ]
             '
           )
@@ -139,8 +139,6 @@ jobs:
 
       - name: Evaluate Home Manager and NixOS configurations
         run: |
-          nix eval --no-update-lock-file --raw '.#homeConfigurations."schan@nova".activationPackage.drvPath'
-          printf '\n'
           nix eval --no-update-lock-file --raw .#homeConfigurations.schan.activationPackage.drvPath
           printf '\n'
           nix eval --no-update-lock-file --raw .#homeConfigurations.stachan.activationPackage.drvPath
@@ -159,6 +157,5 @@ jobs:
         run: |
           nix build --no-link --print-build-logs \
             --no-update-lock-file \
-            '.#homeConfigurations."schan@nova".activationPackage' \
             .#homeConfigurations.schan.activationPackage \
             .#homeConfigurations.stachan.activationPackage

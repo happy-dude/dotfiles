@@ -17,7 +17,7 @@ in
   ''
   else ''
     if [ -e ${escaped} ]; then
-      echo "Refusing to activate generic-Linux profile (isNixOS = false) on NixOS; use a host profile such as .#schan@nova." >&2
+      echo "Refusing to activate generic-Linux profile (isNixOS = false) on NixOS; use a NixOS profile such as .#schan." >&2
       exit 1
     fi
   ''

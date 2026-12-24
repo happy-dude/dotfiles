@@ -69,11 +69,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # User-scoped declarative Flatpak management where hasFlatpak holds.
-    nix-flatpak = {
-      url = "github:gmodena/nix-flatpak?ref=v0.7.0";
-    };
-
     # Declarative KDE Plasma preferences for Plasma profiles.
     plasma-manager = {
       url = "github:nix-community/plasma-manager";
@@ -208,34 +203,21 @@
     # composition (module imports below) reads them here directly. Adding a
     # machine means stating its facts here.
     profiles = {
-      "schan@nova" = {
-        username = "schan";
-        desktop = "plasma";
-        nixPackage = null;
-        hasRustup = true;
-        hasFlatpak = false;
-        hasSolaar = true;
-        hostFcitx = true;
-        managePlasmaPanels = true;
-        isNixOS = true;
-      };
       schan = {
         username = "schan";
         desktop = "plasma";
         nixPackage = null;
         hasRustup = true;
-        hasFlatpak = true;
         hasSolaar = true;
         hostFcitx = true;
-        managePlasmaPanels = false;
-        isNixOS = false;
+        managePlasmaPanels = true;
+        isNixOS = true;
       };
       stachan = {
         username = "stachan";
         desktop = "gnome";
         nixPackage = pkgs.nixVersions.latest;
         hasRustup = false;
-        hasFlatpak = false;
         hasSolaar = false;
         hostFcitx = false;
         managePlasmaPanels = false;
@@ -287,14 +269,10 @@
             ./zed
             ./zsh
           ]
-          # Modules built on an external module's options (nix-flatpak,
-          # plasma-manager) are composed here, because those options do not
-          # exist without the import. Modules that use only core options
-          # (gnome, rime/fcitx.nix) guard themselves on dotfiles.profile.
-          ++ lib.optionals profile.hasFlatpak [
-            inputs.nix-flatpak.homeManagerModules.nix-flatpak
-            ./flatpak
-          ]
+          # Modules built on an external module's options (plasma-manager) are
+          # composed here, because those options do not exist without the
+          # import. Modules that use only core options (gnome, rime/fcitx.nix)
+          # guard themselves on dotfiles.profile.
           ++ lib.optionals (profile.desktop == "plasma") [
             inputs.plasma-manager.homeModules.plasma-manager
             ./plasma

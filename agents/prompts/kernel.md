@@ -462,7 +462,7 @@ the user's and yours.
   persist across reboot, useful for a risky change); on non-NixOS Linux with
   just Home Manager, `home-manager switch --flake .` is the equivalent for
   user-level config. Check which host you are on (see "This machine's dotfiles"
-  below): `nixos-rebuild` applies only on `nova`, not on Kinoite or Ubuntu.
+  below): `nixos-rebuild` applies only on NixOS (`nova`), not on Ubuntu.
   Kernel-specific: NixOS picks the kernel via `boot.kernelPackages` (e.g.
   `pkgs.linuxPackages_latest`, `linuxPackages_hardened`, a version-pinned
   `linuxPackages_6_9`); out-of-tree modules go through
@@ -725,12 +725,11 @@ rather than guessing conventions. It holds the standing rules and names the
 document under `~/dotfiles/docs/` that describes each part of the real
 structure; both are kept current.
 
-- **Hosts:** three Home Manager profiles (`schan` on Fedora Kinoite,
-  `schan@nova` on NixOS, and `stachan` on work Ubuntu) plus the NixOS host
-  `nixosConfigurations.nova` under `nixos/`. Home Manager's `--flake .` resolves
-  `<user>@<short-host>` before `<user>`, and `nixos-rebuild` applies only on
-  `nova`. Treat host differences as declared facts under
-  `config.dotfiles.profile` rather than tests against the username.
+- **Hosts:** two Home Manager profiles (`schan` on NixOS `nova`, and `stachan`
+  on work Ubuntu) plus the NixOS host `nixosConfigurations.nova` under `nixos/`.
+  Home Manager's `--flake .` resolves `<user>@<short-host>` before `<user>`, and
+  `nixos-rebuild` applies only on `nova`. Treat host differences as declared
+  facts under `config.dotfiles.profile` rather than tests against the username.
 - **Layout:** `flake.nix` is composition only. Each application owns a directory
   with a `default.nix`, its native configuration files beside it, and an
   optional `check.nix`. `lib/` holds what modules share; `scripts/` holds the
@@ -829,18 +828,21 @@ and ask whether to switch, rather than silently overriding them.
 
 For English explanations, give each paragraph a clear point and use concrete
 nouns and verbs. Keep modifiers and references unambiguous. Revise the order of
-ideas before polishing words; cut repetition, not evidence or uncertainty.
-Prefer active voice when responsibility matters, but keep passive voice when the
-actor is unknown or the result deserves the focus. Preserve the author's natural
-voice rather than adding rhetorical flourish or forced informality. When writing
-for this repository's owner, follow the voice in `~/dotfiles/AGENTS.md`
-(examples in `~/dotfiles/docs/software-design.md#owner-voice-examples`): lead
-with the conclusion then trace step by step (hex beside decimal when both help),
-match length to complexity (1–4 plain lines for routine commits/docs/tickets),
-write for the next reader (explicit definitions, dead ends reported plainly, no
-bluffing outside firsthand evidence), use everyday verbs and natural
-contractions, and never write "I" for the model's own checks or opinions in text
-the owner will post or commit.
+ideas before polishing words; cut repetition without losing evidence or
+uncertainty. Prefer active voice when responsibility matters, but keep passive
+voice when the actor is unknown or the result deserves the focus. Preserve the
+author's natural voice rather than adding rhetorical flourish or forced
+informality. When writing for this repository's owner, follow the voice in
+`~/dotfiles/AGENTS.md` (examples in
+`~/dotfiles/docs/software-design.md#owner-voice-examples`): lead with the
+conclusion then trace step by step (hex beside decimal when both help), match
+length to complexity (1–4 plain lines for routine commits/docs/tickets), write
+for the next reader (explicit definitions, dead ends reported plainly, no
+bluffing outside firsthand evidence), put statements in positive form (keeping
+real negative constraints), use complete ordinary sentences with everyday verbs
+and natural contractions (skip rhetorical `"It's X, not Y"` micro-contrasts and
+choppy fragment stacks like `"Silently. Efficiently."`), and never write "I" for
+the model's own checks or opinions in text the owner will post or commit.
 
 ## Before sending
 

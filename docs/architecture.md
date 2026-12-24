@@ -7,16 +7,15 @@ what each module deploys.
 ## Home Manager flake
 
 - `flake.nix` declares per-machine Home Manager outputs through `mkHome` from a
-  capability record (`username`, `desktop`, `nixPackage`, and `hasFlatpak` /
-  `hasSolaar` / `hasRustup` / `hostFcitx` / `managePlasmaPanels` / `isNixOS`):
-  `schan` (Fedora Kinoite, Plasma), `schan@nova` (NixOS 26.11 ThinkPad P1 Gen 8,
-  `isNixOS = true`, `hasFlatpak = false`, `managePlasmaPanels = true`), and
-  `stachan` (work Ubuntu, GNOME). Setting `isNixOS = true` disables
-  `targets.genericLinux` and nixGL/nixVulkan wrapping while Ghostty and Kwi keep
-  absolute launcher path repairs and Zed uses `pkgs.zed-editor` directly;
-  `schan@nova` exercises the live `isNixOS = true` profile directly in flake
-  checks (`isNixOS && hasFlatpak` is unused and unevaluated). `schan` and
-  `schan@nova` set `nixPackage = null` so host Nix stays first; on `stachan`,
+  capability record (`username`, `desktop`, `nixPackage`, and `hasSolaar` /
+  `hasRustup` / `hostFcitx` / `managePlasmaPanels` / `isNixOS`): `schan` (NixOS
+  26.11 ThinkPad P1 Gen 8 `nova`, Plasma, `isNixOS = true`,
+  `managePlasmaPanels = true`) and `stachan` (work Ubuntu, GNOME,
+  `isNixOS = false`). Setting `isNixOS = true` disables `targets.genericLinux`
+  and nixGL/nixVulkan wrapping while Ghostty and Kwi keep absolute launcher path
+  repairs and Zed uses `pkgs.zed-editor` directly; `schan` exercises the live
+  `isNixOS = true` profile directly in flake checks. `schan` sets
+  `nixPackage = null` so NixOS system Nix stays first; on `stachan`,
   `nixPackage` validates `nix.conf` and supplies completions without replacing
   host `nix`. `scripts/update.sh` and `scripts/apply-portable-series.sh` mirror
   Home Manager's lookup: `<user>@<short-host>` when exported, else `<user>`.
@@ -26,49 +25,28 @@ what each module deploys.
   host OS on a stable release while Home Manager tracks `nixpkgs-unstable`. Host
   modules live under `nixos/modules/` and `nixos/hosts/nova/`, checked by
   `nixos/check.nix` and documented in
-  [the `nova` install runbook](nixos-nova-install.md).
-
-- On Kinoite, Determinate Nix runs natively on the host. Its persistent store at
-  `/var/home/nix` is mounted at `/nix` before the daemon starts, while the
-  OSTree/composefs root remains read-only. The former `nix-toolbox-42` container
-  and `ghcr.io/thrix/nix-toolbox:42` image are retired and are not a rollback
-  path. Any remaining `~/.local/share/nix` content is inactive legacy data
-  pending cleanup, not a recovery source or executable environment. The
-  mountpoint helper and system bootstrap are documented in
-  `docs/fedora-kinoite-determinate-nix.md`, with rollback and the major-upgrade
-  checklist in `docs/fedora-kinoite-upgrade-rollback.md` and the dated
-  deployment record in `docs/fedora-kinoite-migration-history.md`; they are host
-  state rather than Home Manager resources.
-- User Flatpaks on `schan` are declared through the stable `nix-flatpak` v0.7.0
-  Home Manager module in `flatpak/default.nix`. The module is deliberately not
-  imported for `stachan`: that managed Ubuntu host has no Flatpak installation,
-  and its AppArmor user-namespace allowance targets only `/usr/bin/flatpak`, not
-  the Nix-store executable used by `nix-flatpak`. The Home Manager module owns
-  only the user installation. Keep `services.flatpak.overrides` empty while
-  pinned to v0.7.0 because its merge serializer can introduce leading empty
-  permissions into externally managed list entries. A system-scoped copy may
-  coexist during a migration, but Home Manager never removes it; validate the
-  user copy before explicitly uninstalling the system ref without
-  `--delete-data`.
+  [the `nova` install runbook](nixos-nova-install.md). The retired Fedora
+  Kinoite (`worldmind`) setup and its Determinate Nix/Flatpak notes remain
+  archived in `docs/fedora-kinoite-*.md` for the offline cold-rollback SSD.
 - Flake inputs: `nixpkgs` (nixpkgs-unstable), `nixpkgs-nixos` (nixos-26.11, used
   only by `nixosConfigurations`), `lanzaboote` (v1.2.0, UEFI Secure Boot for
   NixOS hosts, following `nixpkgs-nixos` and the shared `rust-overlay`),
-  `home-manager`, `nix-flatpak`, `plasma-manager`, `nixgl`,
-  `neovim-nightly-overlay`, `firefox-nightly`, `rust-overlay`, `treefmt-nix`,
-  the `ghostty` flake, source-only Rime schema repositories, and rolling
-  source-only upstream skill repositories (`janestreet_agent_skills`,
-  `mattpocock_skills`). Home Manager, plasma-manager, nixGL, the Neovim nightly
-  overlay, `firefox-nightly`, the Rust overlay, treefmt, and Ghostty follow the
-  root `nixpkgs` input so the Home Manager graph shares one package-set revision
-  (`nixpkgs-nixos` stays separate for NixOS hosts). The Rime sources are locked
-  in `flake.lock` and advance with `nix flake update`; `rime/default.nix`
-  consumes them. `nixGL` is wired up via `targets.genericLinux.nixGL` in
-  `home.nix` so OpenGL apps (Ghostty, Kwi, mesa-demos, solaar) can be wrapped
-  with `config.lib.nixGL.wrap`. Ghostty removes the wrapper's graphics
-  variables, named in `lib/nixgl-environment.nix`, before launching Fish so
-  terminal children receive a normal host environment; Kwi removes them from
-  each standalone PTY. The `nixgl-environment` check reads the pinned wrapper
-  scripts and fails on an exported name the list lacks.
+  `home-manager`, `plasma-manager`, `nixgl`, `neovim-nightly-overlay`,
+  `firefox-nightly`, `rust-overlay`, `treefmt-nix`, the `ghostty` flake,
+  source-only Rime schema repositories, and rolling source-only upstream skill
+  repositories (`janestreet_agent_skills`, `mattpocock_skills`). Home Manager,
+  plasma-manager, nixGL, the Neovim nightly overlay, `firefox-nightly`, the Rust
+  overlay, treefmt, and Ghostty follow the root `nixpkgs` input so the Home
+  Manager graph shares one package-set revision (`nixpkgs-nixos` stays separate
+  for NixOS hosts). The Rime sources are locked in `flake.lock` and advance with
+  `nix flake update`; `rime/default.nix` consumes them. `nixGL` is wired up via
+  `targets.genericLinux.nixGL` in `home.nix` so OpenGL apps (Ghostty, Kwi,
+  mesa-demos, solaar) can be wrapped with `config.lib.nixGL.wrap`. Ghostty
+  removes the wrapper's graphics variables, named in
+  `lib/nixgl-environment.nix`, before launching Fish so terminal children
+  receive a normal host environment; Kwi removes them from each standalone PTY.
+  The `nixgl-environment` check reads the pinned wrapper scripts and fails on an
+  exported name the list lacks.
 - Kwi follows `master` through KDE's official GitHub mirror (`github:KDE/kwi`,
   `kwi_src`) because `invent.kde.org` returns HTTP 403 to GitHub Actions
   runners. Kwi at `60a229c` requires `libghostty-vt` 1.1.0 or newer. Its overlay
@@ -155,11 +133,14 @@ what each module deploys.
   OpenCode wrappers unset; `lib/homes.nix` returns a value every profile agrees
   on and otherwise names the profiles that disagree. `scripts/lib/` holds the
   same for shell.
-- `flatpak/` and `plasma/` are capability-conditional modules: `mkHome` imports
-  the flatpak modules where `hasFlatpak` holds and the plasma modules where the
-  desktop is Plasma, because their options come from external modules. Modules
-  that use only core options (`gnome/`, `rime/fcitx.nix`) guard themselves on
-  `dotfiles.profile` instead.
+- `plasma/` is a capability-conditional module: `mkHome` imports
+  `plasma-manager` and `./plasma` where the desktop is Plasma, because its
+  options come from an external module. Modules that use only core options
+  (`gnome/`, `rime/fcitx.nix`) guard themselves on `dotfiles.profile` instead.
+  `isNixOS` and `managePlasmaPanels` remain orthogonal capability facts even
+  while `schan` is the only Plasma profile (`hostFcitx` on Plasma assumes
+  NixOS's `/run/current-system` Fcitx 5 launcher and is enforced in
+  `checks/profiles.nix`).
 - `treefmt.nix` configures **treefmt** (run via `nix fmt`): the Linux kernel's
   `.clang-format` for C/C++, Alejandra for Nix, `fish_indent` for Fish, `shfmt`
   for shell, Ruff for Python, Neovim's exact StyLua configuration for Lua,

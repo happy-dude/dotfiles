@@ -43,7 +43,11 @@
     };
   };
 
+  # Install `bitwarden-desktop` at the system level so polkit discovers its
+  # `com.bitwarden.Bitwarden.policy` action for fingerprint biometric unlock
+  # (including browser biometric integration via `desktop_proxy`).
   environment.systemPackages = with pkgs; [
+    bitwarden-desktop
     distrobox
   ];
 }

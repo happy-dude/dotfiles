@@ -45,8 +45,8 @@ the document that covers it:
   recovery runbook.
 - `docs/fedora-kinoite-determinate-nix.md`,
   `docs/fedora-kinoite-upgrade-rollback.md`, and
-  `docs/fedora-kinoite-migration-history.md`: Kinoite bootstrap, upgrade, and
-  migration docs.
+  `docs/fedora-kinoite-migration-history.md`: archived Fedora Kinoite
+  (`worldmind`) bootstrap, upgrade, and migration records.
 
 ## Working conventions
 
@@ -146,14 +146,18 @@ the document that covers it:
   `commit-msg` hook enforces this policy for every commit and preserves any
   initial `Assisted-by:` trailer. See
   <https://www.kernel.org/doc/html/latest/process/submitting-patches.html>.
-- Keep documentation close to the problem being solved. Explain the relevant
-  behavior, then the change or workaround. A short paragraph is often enough;
-  use a list when there are separate steps or choices.
+- Keep documentation close to the problem being solved, versioned in Git beside
+  the code, and matched to the reader's stage (quick-start tutorial, conceptual
+  guide, or hand-written reference — source, tests, docstrings, and autodoc
+  complement real docs rather than replacing them). Keep online paragraphs
+  short, use visual signposts (headings, lists, tables, inline code), and reuse
+  one exact term per concept instead of rotating synonyms.
 - For English prose, give each paragraph a clear point, use concrete nouns and
   verbs, and make references explicit. Keep related words together and related
-  steps parallel. Cut repetition, not evidence or genuine uncertainty. Prefer
-  active voice when the actor matters; retain passive voice when it gives the
-  right focus. Revise the organization before polishing individual sentences.
+  steps parallel. Cut repetition while keeping evidence and genuine uncertainty.
+  Prefer active voice when the actor matters; retain passive voice when it gives
+  the right focus. Revise the organization before polishing individual
+  sentences.
 - Give concrete paths, commands, and configuration examples. If a workaround
   depends on a nightly build, operating system, or package version, say which
   one. Separate what was checked from what still needs investigating. Use `ref:`
@@ -172,11 +176,12 @@ the document that covers it:
     version strings and commit hashes, source permalinks, addresses or line
     numbers (with hex alongside decimal when both help), compact before/after
     blocks or state tables, and the arithmetic when a number is the point.
-  - Write for the next reader, not just the current author. State loaded
-    definitions or assumptions up front, say what was confirmed and how, what
-    was ruled out, and what is still a guess (phrased as a question or with
-    "perhaps", paired with the specific check needed), and plainly decline to
-    opine outside firsthand experience instead of padding a generic take.
+  - Write primarily for the next reader; the current author already holds the
+    context. State loaded definitions or assumptions up front, say what was
+    confirmed and how, what was ruled out, and what is still a guess (phrased as
+    a question or with "perhaps", paired with the specific check needed), and
+    plainly decline to opine outside firsthand experience instead of padding a
+    generic take.
   - Point to related issues, prior art, and upstream docs, quoting the passage
     that matters rather than paraphrasing it.
   - Report dead ends, unreliable tools, and fixes that did not work as plainly
@@ -195,20 +200,27 @@ the document that covers it:
     patch does", not "I still think...") and name gaps impersonally ("CoreText
     was not checked"). Keep the first person for what the owner did, wrote, or
     offers to do, such as the assistance disclosure line.
-  - Use everyday verbs, natural contractions (`doesn't`, `couldn't`), short
-    sentences, and brief parenthetical caveats rather than stiff academic
-    openers, formal connectives, or corporate filler, and do not end by
-    restating what was just said. Avoid punchy slogans, dramatic antithesis, and
-    motivational filler; use plain descriptive headings, and keep session
-    iteration notes in chat. Reference examples of this voice live in
+  - Put statements in positive form — say what something is or does rather than
+    defining it by negation (keep real negative preconditions, limits, and
+    contrasts where a reader could plausibly believe or do the negated half).
+    Use everyday verbs, natural contractions (`doesn't`, `couldn't`), complete
+    ordinary sentences, and brief parenthetical caveats rather than stiff
+    academic openers, formal connectives, or filler, and omit recap endings.
+    Avoid LLM cadence tics: rhetorical `"It's X, not Y"` contrasts
+    (`"This isn't a bug. It's a design flaw."`), dramatic micro-prose
+    (`"He didn't answer. He didn't need to."`), choppy staccato fragment stacks
+    (`"Silently. Efficiently. Without leaving a trace."`), punchy slogans, and
+    motivational filler; use plain descriptive headings and keep session
+    iteration notes in chat. Reference examples live in
     [Owner voice examples](docs/software-design.md#owner-voice-examples).
-- For a bug report, lead with the symptom and impact, not a proposed diagnosis.
-  State what was expected and what actually happened. Include the exact error,
-  commands, relevant input, versions, and environment needed to reproduce it.
-  Reduce the example without removing the conditions that trigger the failure.
-  For an intermittent issue, give the observed frequency and conditions rather
-  than claiming the reproducer always fails. Keep hypotheses and workarounds
-  separate from observations; a patch does not replace the problem description.
+- For a bug report, lead with the symptom and impact before proposing a
+  diagnosis. State what was expected and what actually happened. Include the
+  exact error, commands, relevant input, versions, and environment needed to
+  reproduce it. Reduce the example without removing the conditions that trigger
+  the failure. For an intermittent issue, give the observed frequency and
+  conditions rather than claiming the reproducer always fails. Keep hypotheses
+  and workarounds separate from observations; a patch does not replace the
+  problem description.
 - Preserve useful evidence before resets, reinstalls, or other recovery steps.
   Keep the full log of the first failure intact alongside any short excerpt,
   then make a redacted copy for sharing. Credentials, private data, and memory
@@ -306,8 +318,8 @@ the document that covers it:
   reviewing the change and taking responsibility for it. Use human `Tested-by:`
   and `Reviewed-by:` tags only with the required permission and while they still
   apply to the revision; substantial changes may need renewed testing or review.
-  Record coding assistance with the actual `Assisted-by:` metadata, not a
-  simulated human review tag.
+  Record coding assistance with actual `Assisted-by:` metadata rather than
+  simulated human review tags.
 - Follow the subsystem's maintainer profile for its target tree, checks,
   submission format, and review cadence. For kernel email discussions, use
   plain-text patches and trimmed inline replies. Prioritize regressions and
@@ -349,11 +361,10 @@ the document that covers it:
   `python3Packages.*` items. Bare entries only place the library in the Nix
   store; the wrapper is what makes it importable by the `python3` on `PATH`.
   After changing it, verify with a fresh shell: `python3 -c "import <module>"`.
-- Package ownership: on Kinoite (`schan`), keep the base image, use rpm-ostree
-  only for host integration and RPM-only apps (Firefox Nightly), user Flatpak
-  for desktop apps, and Nix/HM for the rest. On NixOS (`nova`), NixOS owns
-  system/root integration (`nixos/`) and HM (`desktop-apps/`) owns native user
-  apps without Flatpak. Never enable `nix-flatpak` on `stachan`.
+- Package ownership: on NixOS (`schan` / `nova`), NixOS owns system and root
+  integration (`nixos/`) while Home Manager (`desktop-apps/`) owns native user
+  apps. On `stachan` (Ubuntu), Home Manager manages Ghostty, Kwi, Zed, CLI, and
+  developer tools.
 - For GUI/GL apps on generic (non-NixOS) Linux, wrap them with
   `config.lib.nixGL.wrap pkgs.<app>` — see `mesa-demos`, `solaar`, and
   `programs.ghostty.package`. Keep wrapper graphics variables inside the wrapped
@@ -369,14 +380,14 @@ the document that covers it:
   documented exclusions; `update.sh update` performs this formatting and
   validation automatically, but manual edits do not. Never run a live
   `home-manager switch` without explicit confirmation.
-- The README's GNU Stow instructions are deferred documentation debt, not the
-  active Linux bootstrap. Native `/nix` is visible to Kinoite host processes, so
-  immutable host-facing assets may use ordinary Home Manager store links. Use
+- Home Manager is the active Linux bootstrap; the README's GNU Stow instructions
+  are deferred documentation debt. Native `/nix` is visible to host processes,
+  so immutable host-facing assets may use ordinary Home Manager store links. Use
   `mkOutOfStoreSymlink` or home-directory materialization only when live
   editability or writable/generated state requires it.
 - Do not prepend `/nix/var/nix/profiles/default/bin` in shared Fish
-  configuration. The Determinate installer exposes Nix on `schan`; on `stachan`
-  the host installer's client stays first on `PATH` while Home Manager validates
+  configuration. NixOS exposes system Nix on `schan`; on `stachan` the host
+  installer's client stays first on `PATH` while Home Manager validates
   `nix.conf` against the locked `nix.package` and takes the Fish completions
   from that same package.
 - tmux enables Ghostty's `extkeys` capability and CSI-u encoding so applications
@@ -395,10 +406,11 @@ home-manager build --flake . --show-trace --no-out-link --no-update-lock-file
 
 `nix fmt .` is the repository-wide style-fix pass for supported, non-submodule
 files and atomically sorts a tracked `.gitmodules` when present. Passing
-`--flake .` lets Home Manager resolve `<user>@<short-host>` (such as
-`schan@nova`) before `<user>`. Strict validation keeps `flake.lock` unchanged
-and builds the selected activation package before any activation. A live switch
-mutates the active profile; run it only after explicit confirmation:
+`--flake .` lets Home Manager resolve `<user>@<short-host>` before `<user>`
+(selecting `schan` on `nova` and `stachan` on work Ubuntu). Strict validation
+keeps `flake.lock` unchanged and builds the selected activation package before
+any activation. A live switch mutates the active profile; run it only after
+explicit confirmation:
 
 ```bash
 home-manager switch --flake . --show-trace --no-update-lock-file

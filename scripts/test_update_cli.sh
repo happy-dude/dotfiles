@@ -64,23 +64,25 @@ assert_rejects 'confirm without terminal' \
   source "$SCRIPT_DIR/update.sh"
   fake_bin="$TMPDIR_TEST/profile-bin"
   mkdir -p "$fake_bin"
+  # Synthetic `<user>@<host>` fixture verifying lookup precedence when a host
+  # profile exists, plus fallback to `<user>` when absent.
   printf '#!%s\nprintf "schan\\n"\n' "$(command -v bash)" >"$fake_bin/whoami"
-  printf '#!%s\nprintf "nova\\n"\n' "$(command -v bash)" >"$fake_bin/hostname"
-  printf '#!%s\ncase "$*" in *'\''"schan@nova"'\''*) printf "true\\n" ;; *) printf "false\\n" ;; esac\n' \
+  printf '#!%s\nprintf "desk\\n"\n' "$(command -v bash)" >"$fake_bin/hostname"
+  printf '#!%s\ncase "$*" in *'\''"schan@desk"'\''*) printf "true\\n" ;; *) printf "false\\n" ;; esac\n' \
     "$(command -v bash)" >"$fake_bin/nix"
   chmod 0755 "$fake_bin/whoami" "$fake_bin/hostname" "$fake_bin/nix"
   PATH="$fake_bin:$PATH"
   unset HOME_MANAGER_FLAKE
   RESOLVED_HOME_MANAGER_FLAKE=""
   resolve_home_manager_flake
-  test "$RESOLVED_HOME_MANAGER_FLAKE" = '.#schan@nova'
+  test "$RESOLVED_HOME_MANAGER_FLAKE" = '.#schan@desk'
   # Subsequent calls reuse the cached result without invoking nix again.
   printf '#!%s\nexit 99\n' "$(command -v bash)" >"$fake_bin/nix"
   chmod 0755 "$fake_bin/nix"
   resolve_home_manager_flake
-  test "$RESOLVED_HOME_MANAGER_FLAKE" = '.#schan@nova'
+  test "$RESOLVED_HOME_MANAGER_FLAKE" = '.#schan@desk'
 
-  printf '#!%s\ncase "$*" in *'\''"schan@nova"'\''*) printf "true\\n" ;; *) printf "false\\n" ;; esac\n' \
+  printf '#!%s\ncase "$*" in *'\''"schan@desk"'\''*) printf "true\\n" ;; *) printf "false\\n" ;; esac\n' \
     "$(command -v bash)" >"$fake_bin/nix"
   chmod 0755 "$fake_bin/nix"
   printf '#!%s\nprintf "stachan\\n"\n' "$(command -v bash)" >"$fake_bin/whoami"
@@ -89,7 +91,7 @@ assert_rejects 'confirm without terminal' \
   test "$RESOLVED_HOME_MANAGER_FLAKE" = '.#stachan'
 
   printf '#!%s\nprintf "schan\\n"\n' "$(command -v bash)" >"$fake_bin/whoami"
-  printf '#!%s\nprintf "worldmind\\n"\n' "$(command -v bash)" >"$fake_bin/hostname"
+  printf '#!%s\nprintf "nova\\n"\n' "$(command -v bash)" >"$fake_bin/hostname"
   RESOLVED_HOME_MANAGER_FLAKE=""
   resolve_home_manager_flake
   test "$RESOLVED_HOME_MANAGER_FLAKE" = '.#schan'

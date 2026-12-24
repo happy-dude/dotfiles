@@ -1,5 +1,12 @@
 # Fedora Kinoite Determinate Nix: worldmind migration history
 
+> **Archived:** `worldmind` migrated to NixOS (`nova`) in Dec 2026 and the
+> Kinoite Home Manager profile was retired after commit `54d7329a`. Kept as
+> historical reference for the offline 512 GB cold-rollback SSD. On that SSD,
+> check out `54d7329a` before running `home-manager switch` (`HEAD`'s `schan`
+> profile sets `isNixOS = true` and `lib/host-guard.nix` refuses activation on
+> non-NixOS hosts).
+
 This document records the dated, host-specific `worldmind` migration to native
 Determinate Nix. It is deliberately separate from the reusable
 [installation runbook](fedora-kinoite-determinate-nix.md) and the

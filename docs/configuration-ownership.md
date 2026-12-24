@@ -18,10 +18,10 @@ links `emacs/org-dir-locals.el`, creates the mutable `~/org/Archive` and
 graphical user session, and associates `org-protocol://` URLs with the dedicated
 URL-aware `emacs-org-protocol.desktop`. Protocol captures reuse one graphical
 client frame instead of Org's split-window display action. The canonical Firefox
-bookmarklet, optional `org` keyword, Flatpak portal flow, and validation steps
-are documented in `docs/emacs-org-protocol.md`. The derived Org Roam database
-and undo-tree history stay under the local XDG cache and must not be
-synchronized with the authoritative `~/org` files. Roswell itself remains
+bookmarklet, optional `org` keyword, sandboxed-browser portal notes, and
+validation steps are documented in `docs/emacs-org-protocol.md`. The derived Org
+Roam database and undo-tree history stay under the local XDG cache and must not
+be synchronized with the authoritative `~/org` files. Roswell itself remains
 Nix-built, but the copied helper and standalone `ros_swank` launcher are not
 deployed; Nix-installed SLIME starts Swank through `ros -Q run`.
 
@@ -114,25 +114,36 @@ and installs StyLua's config under `~/.config/stylua`.
   text bindings and SSH terminfo and environment setup stay in Ghostty.
 
 - **`desktop-apps/`** owns native user-space desktop apps on NixOS profiles
-  without Flatpak (`isNixOS && !hasFlatpak`, i.e. `schan@nova`), including
-  `audacity`, `bazecor`, `firefox`, `firefox-nightly-bin`, `libreoffice-qt`,
-  `oscar`, `qview`, `signal-desktop`, `thunderbird`, `transmission_4-qt`,
-  `ungoogled-chromium`, `vlc`, and a Wayland/Fcitx-wrapped `zoom` (`zoom-us`,
-  whose launcher prepares `~/.config/zoomus.conf` with `xwayland=false` unless
-  `ZOOM_XWAYLAND=1`). It also links `~/.mozilla/native-messaging-hosts/` to
-  NixOS-owned manifests under `/run/current-system/sw/lib/mozilla/` so
-  standalone Firefox builds find Plasma Browser Integration and Mozilla VPN. Its
-  `registerNativeDesktopMimeDefaults` activation hook sets default handlers via
-  `xdg-mime` so `~/.config/mimeapps.list` stays a writable regular file shared
-  with KDE System Settings and `emacs/default.nix`'s `registerOrgProtocol`;
-  declared MIME types are reasserted on every switch.
+  (`isNixOS`, i.e. `schan`), including `audacity`, `bazecor`, `bitwarden-cli`,
+  `firefox`, `firefox-nightly-bin`, `libreoffice-qt`, `oscar`, `qview`,
+  `signal-desktop`, `thunderbird`, `transmission_4-qt`, `vlc`, a
+  Wayland/Fcitx-wrapped `zoom` (`zoom-us`, whose launcher prepares
+  `~/.config/zoomus.conf` with `xwayland=false` unless `ZOOM_XWAYLAND=1`), and
+  `desktop-apps/chromium.nix` (`programs.chromium` with `ungoogled-chromium`,
+  the `en_US` dictionary,
+  `--extension-mime-request-handling=always-prompt-for-install`, and a pinned
+  immutable GitHub release `.crx` for `chromium-web-store`, leaving
+  `~/.config/chromium/NativeMessagingHosts/` unmanaged because NixOS already
+  registers Plasma integration under `/etc/chromium/native-messaging-hosts/` and
+  Bitwarden Desktop writes its own `com.8bit.bitwarden.json` there at runtime).
+  It also links `~/.mozilla/native-messaging-hosts/` to NixOS-owned manifests
+  under `/run/current-system/sw/lib/mozilla/` so standalone Firefox builds find
+  Plasma Browser Integration and Mozilla VPN. Its
+  `checkNativeDesktopMimeHandlers` preflight verifies every declared `.desktop`
+  handler before `checkLinkTargets`, and `registerNativeDesktopMimeDefaults`
+  sets default handlers via `xdg-mime` so `~/.config/mimeapps.list` stays a
+  writable regular file shared with KDE System Settings and
+  `emacs/default.nix`'s `registerOrgProtocol`; declared MIME types are
+  reasserted on every switch.
 - **`nixos/`** owns NixOS 26.11 host configurations (`nixos/hosts/nova/` for the
   host and `nova-installer` live ISO) and shared system modules under
-  `nixos/modules/` (`fedora-defaults.nix`, `desktop-plasma.nix`,
-  `apps-system.nix`), pinned separately via `nixpkgs-nixos`, plus dual-ESP
-  Lanzaboote Secure Boot (with machine-local signing keys in `/var/lib/sbctl`).
-  `lib/host-guard.nix` and `lib/profile.nix` enforce `isNixOS` against
-  `/etc/NIXOS` before link changes.
+  `nixos/modules/` (`fedora-defaults.nix`, `desktop-plasma.nix`, `chromium.nix`
+  for managed Kagi/site-search/privacy/AI policies and user-overridable
+  recommended UI/HTTPS-only defaults, and `apps-system.nix` which also installs
+  `bitwarden-desktop` for polkit biometric unlock), pinned separately via
+  `nixpkgs-nixos`, plus dual-ESP Lanzaboote Secure Boot (with machine-local
+  signing keys in `/var/lib/sbctl`). `lib/host-guard.nix` and `lib/profile.nix`
+  enforce `isNixOS` against `/etc/NIXOS` before link changes.
 - **`zed/`** is a Home Manager module that installs `pkgs.zed-editor`
   (`zeditor`) on every profile — wrapped with `config.lib.nixGL.wrap` and a
   Zed-local `nixVulkanIntel` launcher on generic Linux (leaving global `nixGL`
@@ -360,10 +371,9 @@ and installs StyLua's config under `~/.config/stylua`.
   panel edits made in the session are lost; turn it on only when Home Manager
   should own the whole panel. Cursor and icon themes are declared here, and
   Plasma copies them to GTK itself, so Home Manager's `gtk` module stays off.
-  Only declared libinput keys are reset. When Okular is installed as a user
-  Flatpak, its declared preferences also merge into
-  `~/.var/app/org.kde.okular/config/okularpartrc`; other app settings survive.
-  Dolphin's folder views are written to
+  Only declared libinput keys are reset. Okular's declared preferences merge
+  into `~/.config/okularpartrc`; other app settings survive. Dolphin's folder
+  views are written to
   `~/.local/share/dolphin/view_properties/global/.directory` and
   `~/Downloads/.directory`, as regular files Dolphin can update; activation
   resets their declared keys. When a folder's view is changed in Dolphin, it
@@ -378,9 +388,9 @@ and installs StyLua's config under `~/.config/stylua`.
   activation performs no mutable npm work.
 
 The active `kernel.md` and `language.md` prompts describe the repository's Home
-Manager profiles (`schan` on Fedora Kinoite, `schan@nova` on NixOS, and
-`stachan` on Ubuntu) and `nixosConfigurations.nova`. Both direct agents to
-verify packages before installing — `kernel.md` with
+Manager profiles (`schan` on NixOS `nova`, and `stachan` on Ubuntu) and
+`nixosConfigurations.nova`. Both direct agents to verify packages before
+installing — `kernel.md` with
 `nix search`/`nix build --no-link`/`nix-instantiate --eval`, `language.md` with
 `nix search` — and to follow the propose → confirm → edit → `nix fmt .` → locked
 checks/build → `home-manager switch --flake .` workflow for persistent changes.
@@ -388,19 +398,19 @@ checks/build → `home-manager switch --flake .` workflow for persistent changes
 (`Language agent: translation / dictionary / grammar / OCR / TTS tooling` and
 `Aspell spellcheck-backed word validation for Esperanto/Italian/Polish/Spanish`)
 and the deployed Rime data path (`~/.local/share/fcitx5/rime/`). Update both
-prompts when those headings, package names, or paths change; they are maintained
-documentation, not generated files. `docs/software-design.md` is the detailed
-design, testing, and comment reference, while `AGENTS.md`,
-`agents/prompts/kernel.md`, and `agents/prompts/kagi-kernel.md` carry condensed
-operational projections of it. No check compares the three, so a convention
-changed in one is changed in the others by hand; `kagi-prompt-budget` measures
-the 20,000-character Kagi limit and `agents-md-budget` enforces the 32,768-byte
-`AGENTS.md` ceiling. Because `kagi-kernel.md` is a shell-free chat prompt near
-its 20,000-character cap, it deliberately omits shell-dependent or budget-heavy
-additions (such as the AI review-tier and cleanup-stop clauses) unless they
-displace lower-priority text. The canonical Markdown is the only source to
-update: Nix generates Codex agents and profile templates during evaluation, so
-there is no manual regeneration step or generated-file drift to commit.
+prompts by hand when those headings, package names, or paths change.
+`docs/software-design.md` is the detailed design, testing, and comment
+reference, while `AGENTS.md`, `agents/prompts/kernel.md`, and
+`agents/prompts/kagi-kernel.md` carry condensed operational projections of it.
+No check compares the three, so a convention changed in one is changed in the
+others by hand; `kagi-prompt-budget` measures the 20,000-character Kagi limit
+and `agents-md-budget` enforces the 32,768-byte `AGENTS.md` ceiling. Because
+`kagi-kernel.md` is a shell-free chat prompt near its 20,000-character cap, it
+deliberately omits shell-dependent or budget-heavy additions (such as the AI
+review-tier and cleanup-stop clauses) unless they displace lower-priority text.
+The canonical Markdown is the only source to update: Nix generates Codex agents
+and profile templates during evaluation, so there is no manual regeneration step
+or generated-file drift to commit.
 
 `agents/prompts/nix-maintainer.md` is the Nix packaging and review agent for any
 repository, not this one in particular. It carries only Nix-specific guidance
@@ -408,12 +418,12 @@ and points to `docs/software-design.md` and `AGENTS.md` for design, prose, and
 commit trailers. Update it when the pinned nixpkgs renames an interface it
 names.
 
-The package lists embedded in those prompts are caches, not sources of truth.
-Each prompt tells the agent to inspect `home.nix` before deciding whether a tool
-is installed and to trust the live configuration when the two disagree. The
-prompts still need updates when `home.nix` changes because their documentation,
-examples, and package references can drift; the live check merely makes stale
-guidance detectable.
+The package lists embedded in those prompts are cached copies; `home.nix` and
+`dictionaries/` are the sources of truth. Each prompt tells the agent to inspect
+`home.nix` before deciding whether a tool is installed and to trust the live
+configuration when the two disagree. The prompts still need updates when
+`home.nix` changes because their documentation, examples, and package references
+can drift; the live check merely makes stale guidance detectable.
 
 ## Vim and Emacs ownership
 

@@ -11,7 +11,7 @@ The existing 512 GB Fedora Kinoite SSD stays untouched as a cold rollback.
 | Host OS      | NixOS 26.11 (`nixpkgs-nixos`), `nixosConfigurations.nova`                                                                    |
 | Installer    | `nixosConfigurations.nova-installer` (custom live ISO with out-of-tree `bcachefs`)                                           |
 | Kernel       | `pkgs.linuxPackages_latest` + NixOS `bcachefs` module                                                                        |
-| User profile | Standalone Home Manager (`nixpkgs-unstable`), `homeConfigurations."schan@nova"`                                              |
+| User profile | Standalone Home Manager (`nixpkgs-unstable`), `homeConfigurations.schan`                                                     |
 | Storage      | Two 4 TB SN7100s in one `--encrypted` bcachefs pool (`metadata_replicas=2`, `data_replicas=2` default)                       |
 | Bootloader   | Two 2 GiB FAT32 ESPs (`/boot`, `/boot-fallback`), Lanzaboote (`systemd-boot` + signed UKIs on both ESPs), `nofail`           |
 | Recovery     | `systemd-boot` `degraded` specialisation UKI (adds `degraded=very` to `/` options in initrd fstab)                           |
@@ -132,9 +132,9 @@ unmounted checks on the host before launching QEMU (inside the guest, QEMU
 reports `QEMU NVMe Ctrl`, so match the two guest drives by the assigned
 `NOVA_DISK0`/`NOVA_DISK1` `/dev/disk/by-id/` serials instead of `SN7100`).
 Because `build.vm` mounts the host `/nix/store` over `virtiofs`, pre-building
-`nova` (and optionally `homeConfigurations."schan@nova"` plus flake inputs) and
-loading its closure DB with `nix-store --load-db` lets `nixos-install --system`
-and `nix copy --no-check-sigs --to /mnt` copy locally without downloading.
+`nova` (and optionally `homeConfigurations.schan` plus flake inputs) and loading
+its closure DB with `nix-store --load-db` lets `nixos-install --system` and
+`nix copy --no-check-sigs --to /mnt` copy locally without downloading.
 
 ### 3.1 Partition, format, and mount
 
@@ -158,8 +158,16 @@ for d in "$REAL0" "$REAL1"; do
   test "$(lsblk -dn -o TYPE "$d")" = "disk"
   SIZE_B=$(lsblk -dn -b -o SIZE "$d")
   MODEL=$(lsblk -dn -o MODEL "$d")
-  if [ "$SIZE_B" -lt 3500000000000 ] || ! printf "%s" "$MODEL" | grep -qi "SN7100"; then
-    echo "Refusing unexpected target (expected ~4 TB SN7100): $d ($SIZE_B bytes, $MODEL)" >&2
+  SERIAL=$(lsblk -dn -o SERIAL "$d")
+  # Accept bare-metal 4 TB SN7100 drives directly, or raw-NVMe QEMU passthrough
+  # drives whose host-verified serials were assigned as NOVA_DISK0/NOVA_DISK1.
+  if [ "$SIZE_B" -lt 3500000000000 ]; then
+    echo "Refusing undersized target (expected ~4 TB): $d ($SIZE_B bytes, $MODEL)" >&2
+    exit 1
+  fi
+  if ! printf "%s" "$MODEL" | grep -qi "SN7100" \
+    && ! printf "%s" "$SERIAL" | grep -qE "^NOVA_DISK[01]$"; then
+    echo "Refusing unexpected target (expected SN7100 or NOVA_DISK0/1): $d ($MODEL, serial=$SERIAL)" >&2
     exit 1
   fi
   MOUNTS=$(lsblk -n -o MOUNTPOINTS "$d")
@@ -304,17 +312,18 @@ still disabled) before opening the ThinkPad.
      functions -e nova_first_hm_bootstrap
      ```
 
-     `homeConfigurations."schan@nova"` lets plain `--flake ~/dotfiles`,
-     `scripts/update.sh`, and `apply-portable-series.sh` select `schan@nova` on
-     `nova` and `schan` on Kinoite automatically.
+     Plain `--flake ~/dotfiles`, `scripts/update.sh`, and
+     `apply-portable-series.sh` select `homeConfigurations.schan` automatically
+     on `nova`.
 
    - Set per-directory bcachefs options **before** copying files into those
      directories (`bcachefs-tools` 1.39+ uses `set-file-option`; existing inode
-     numbers cannot change in place):
+     numbers cannot change in place and non-empty directories return
+     `ENOTEMPTY`):
 
      ```fish
-     mkdir -p ~/.local/share/Steam/steamapps ~/vms ~/src/kernel-builds
-     bcachefs set-file-option --inodes_32bit=1 ~/.local/share/Steam/steamapps
+     mkdir -p ~/.local/share/Steam/steamapps ~/.wine ~/vms ~/src/kernel-builds
+     bcachefs set-file-option --inodes_32bit=1 ~/.local/share/Steam/steamapps ~/.wine
      bcachefs set-file-option --data_replicas=1 ~/vms ~/src/kernel-builds
      ```
 
@@ -324,7 +333,10 @@ still disabled) before opening the ThinkPad.
 4. Connect the ACASIS enclosure holding the 512 GB Kinoite SSD, unlock its LUKS
    volume read-only, and mount `/var/home/schan` read-only (e.g. `/mnt/old`).
 5. Copy personal data and machine-local state with `rsync -aHA --info=progress2`
-   (omit `-X` so Fedora SELinux xattrs are not copied onto NixOS):
+   (omitting `-X` avoids copying Fedora `security.selinux` labels onto NixOS,
+   and also drops `user.*` xattrs such as Dolphin per-folder views; if you want
+   to keep `user.*` while dropping SELinux labels, pass `-X` as non-root `schan`
+   or filter out `security.selinux`):
    - **Personal trees:** copy `Downloads`, `Documents` (including `OSCAR_Data`),
      `Pictures`, `Videos`, `Music`, `Dygma`, `sources`, `plum`, `~/.mail/`,
      `~/.wine/`, `~/.renpy/`, and local Git repos into `~/`; copy
@@ -350,7 +362,12 @@ still disabled) before opening the ThinkPad.
      - `com.valvesoftware.Steam/.local/share/Steam/` -> `~/.local/share/Steam/`
        and `com.valvesoftware.Steam/.steam/` -> `~/.steam/`
      - `io.github.ungoogled_software.ungoogled_chromium/config/chromium/` ->
-       `~/.config/chromium/`
+       stage outside `~/.config/chromium/` (for example
+       `~/Downloads/flatpak-chromium-bak/`) rather than copying over the live
+       directory: Home Manager manages `Dictionaries/` and
+       `External Extensions/` under `~/.config/chromium/`, and Ungoogled
+       Chromium on `nova` stays a clean compatibility fallback profile without
+       migrated content-blocking extensions (import only bookmarks if needed)
      - `com.transmissionbt.Transmission/config/transmission/` ->
        `~/.config/transmission/`
      - `org.libreoffice.LibreOffice/config/libreoffice/` ->
@@ -472,6 +489,10 @@ in step 5).
          return 1
        end
        set -l avail (df --output=avail -B1 $esp | tail -n1 | string trim)
+       if test -z "$avail"; or not string match -qr '^[0-9]+$' -- $avail
+         echo "Refusing migration: could not read free space on $esp." >&2
+         return 1
+       end
        if test $avail -lt 1288490188
          echo "Refusing migration: $esp has less than 1.2 GiB free ($avail bytes)." >&2
          echo "Prune old GRUB generations first, then re-run:" >&2
@@ -511,8 +532,8 @@ in step 5).
      `NOVA_ESP1` so a silent fallback to NVMe 0 cannot mask a broken NVMe 1 ESP:
 
      ```fish
-     blkid -s LABEL -s PARTUUID /dev/disk/by-label/NOVA_ESP0 /dev/disk/by-label/NOVA_ESP1
-     bootctl status | grep -E 'Current Boot Loader Entry|Partition UUID|Secure Boot'
+     sudo blkid -s LABEL -s PARTUUID /dev/disk/by-label/NOVA_ESP0 /dev/disk/by-label/NOVA_ESP1
+     sudo bootctl status | grep -E 'Product:|Partition:|Current Entry:|Secure Boot:'
      ```
 
    - Once both drives boot `systemd-boot` cleanly (each reporting its own
@@ -524,11 +545,14 @@ in step 5).
      df -h /boot /boot-fallback
      ```
 
-   - **Rollback if `systemd-boot` fails to boot:** boot the `nova-installer`
-     USB, unlock and mount `/` + `/boot` + `/boot-fallback`, and force GRUB
-     reinstallation with `NIXOS_INSTALL_BOOTLOADER=1` (without it,
-     `install-grub.pl` sees matching `<ESP>/grub/state` and skips rewriting
-     `BOOTX64.EFI`):
+   - **Rollback before Step 5 deletes GRUB generations (if `systemd-boot` fails
+     during cutover):** boot the `nova-installer` USB, unlock and mount `/` +
+     `/boot` + `/boot-fallback`, and force GRUB reinstallation with
+     `NIXOS_INSTALL_BOOTLOADER=1` (without it, `install-grub.pl` sees matching
+     `<ESP>/grub/state` and skips rewriting `BOOTX64.EFI`). After Step 5
+     enforces Secure Boot and deletes pre-Lanzaboote GRUB generations, recover
+     from the `nova-installer` USB by rebuilding a Lanzaboote generation rather
+     than rolling back to unsigned GRUB:
 
      ```bash
      sudo nixos-enter --root /mnt -c \
@@ -542,11 +566,47 @@ in step 5).
      3rd Party UEFI CA** enabled. Save and exit (**F10**).
    - Boot back into `nova`, confirm Setup Mode is active, and enroll your keys
      while preserving Microsoft's UEFI/Option-ROM certificates so ThinkPad
-     firmware and the 512 GB Fedora Kinoite rollback SSD keep booting:
+     firmware and the 512 GB Fedora Kinoite rollback SSD keep booting. If
+     `efivarfs` marks `KEK` and `db` immutable (`+i`), clear `-i` on only those
+     two variables using `e2fsprogs` from the pinned flake (a bcachefs-only
+     install omits `chattr` from `systemPackages`; leave `dbx` untouched):
 
      ```fish
-     sudo sbctl status
-     sudo sbctl enroll-keys --microsoft
+     function nova_lanzaboote_enroll
+       set -l status_out (sudo sbctl status); or return 1
+       printf '%s\n' $status_out
+       printf '%s\n' $status_out | grep -qE 'Setup Mode:[[:space:]]*.*Enabled'; or begin
+         echo "Refusing enrollment: UEFI Setup Mode is not enabled." >&2
+         return 1
+       end
+       set -l e2fs (nix build --no-update-lock-file --print-out-paths --no-link ~/dotfiles#nixosConfigurations.nova.pkgs.e2fsprogs.bin); or return 1
+       test -n "$e2fs"; or return 1
+       set -l cleared
+       for var in \
+         /sys/firmware/efi/efivars/KEK-8be4df61-93ca-11d2-aa0d-00e098032b8c \
+         /sys/firmware/efi/efivars/db-d719b2cb-3d3a-4596-a3bc-dad00e67656f
+         if test -e "$var"
+           sudo "$e2fs/bin/chattr" -i "$var"; or begin
+             for prev in $cleared
+               sudo "$e2fs/bin/chattr" +i "$prev" 2>/dev/null; or true
+             end
+             return 1
+           end
+           set -a cleared "$var"
+         end
+       end
+       if not sudo sbctl enroll-keys --microsoft
+         for prev in $cleared
+           sudo "$e2fs/bin/chattr" +i "$prev" 2>/dev/null; or true
+         end
+         return 1
+       end
+       sudo sbctl status
+     end
+     nova_lanzaboote_enroll
+     set -l enroll_rc $status
+     functions -e nova_lanzaboote_enroll
+     test "$enroll_rc" -eq 0
      ```
 
 5. **Confirm enforcement on BOTH drives:** reboot normally and once via **F12**
@@ -554,15 +614,26 @@ in step 5).
    verifying each drive's `PARTUUID` and Secure Boot enforcement:
 
    ```fish
-   blkid -s LABEL -s PARTUUID /dev/disk/by-label/NOVA_ESP0 /dev/disk/by-label/NOVA_ESP1
-   bootctl status | grep -E 'Current Boot Loader Entry|Partition UUID|Secure Boot|TPM2'
+   sudo blkid -s LABEL -s PARTUUID /dev/disk/by-label/NOVA_ESP0 /dev/disk/by-label/NOVA_ESP1
+   sudo bootctl status | grep -E 'Product:|Partition:|Current Entry:|Secure Boot:|TPM2'
    sudo sbctl status
    ```
 
-   Once enforced Secure Boot works on both drives, keep an encrypted offline
-   backup of `/var/lib/sbctl` (the signing keys are machine-local state outside
-   Git and the Nix store) and avoid rolling back to pre-Lanzaboote GRUB
-   generations while Secure Boot is enforced.
+   Once enforced Secure Boot works on both drives:
+   - Keep an encrypted offline backup of `/var/lib/sbctl` (the signing keys are
+     machine-local state outside Git and the Nix store).
+   - Boot into the normal (non-degraded) Lanzaboote entry, then delete
+     pre-Lanzaboote GRUB generations so `nixos-rebuild switch --rollback` cannot
+     run a GRUB-era `switch-to-configuration` and overwrite `BOOTX64.EFI` with
+     unsigned GRUB while Secure Boot is enforced (invoke the normal system
+     profile path rather than `/run/current-system` so a degraded boot can never
+     become the default):
+
+     ```fish
+     sudo nix-env -p /nix/var/nix/profiles/system --list-generations
+     sudo nix-env -p /nix/var/nix/profiles/system --delete-generations <grub-gen-ids>
+     sudo /nix/var/nix/profiles/system/bin/switch-to-configuration boot
+     ```
 
 ## Phase 5: Seed Box and arm two-way `bisync`
 

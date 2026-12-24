@@ -1,8 +1,8 @@
 # Software design and comments
 
 The aim is to make the code easier to understand and change without breaking
-what already works. Less code can help, but fewer lines are not the same thing
-as a simpler design. Look at what a reader has to know to make a safe change.
+what already works. Less code can help, though simplicity depends on what a
+reader must hold in mind rather than line count.
 
 Preserve correctness, security, compatibility, and the requested behavior. Judge
 readability across the whole operation: a locally tidy function is not an
@@ -59,12 +59,11 @@ expose better boundaries. Do not retain a wrong abstraction merely because it
 was planned, or defer necessary design indefinitely in the hope it will emerge.
 Once a design meets its agreed behavior, safety, quality, and resource
 constraints, stop adding optional design improvements to the current series;
-reopen the design for evidence of a defect or unmet requirement, not merely
-because another attractive alternative appeared. Apply the same stop rule to
-AI-assisted cleanup and optimization passes: after one bounded simplification
-pass, start another pass only for a named defect, unmet constraint, or measured
-shortfall, because open-ended "make it cleaner" loops keep rearranging working
-code without improving it.
+reopen the design only when evidence points to a defect or unmet requirement.
+Apply the same stop rule to AI-assisted cleanup and optimization passes: after
+one bounded simplification pass, start another pass only for a named defect,
+unmet constraint, or measured shortfall, because open-ended "make it cleaner"
+loops keep rearranging working code without improving it.
 
 A prototype answers a question. Keep it separate from a finished implementation
 until it meets the real safety, error-handling, and verification requirements.
@@ -77,18 +76,18 @@ one sample does not establish a reusable interface's contract.
 
 A useful module does substantial work behind an interface that is simpler than
 its implementation. Callers should not need to read its internals to use it
-correctly. Module depth describes how much useful work an interface hides, not
-the size of a class or the complexity of its implementation. The cost of an
-interface includes its informal contract — setup order, ownership, failure
-behavior, configuration choices, and representation assumptions — not just the
-length of its function signatures.
+correctly. Module depth measures how much useful work an interface hides behind
+a simple contract, rather than class size or implementation complexity.
+Interface cost includes its informal contract — setup order, ownership, failure
+behavior, configuration choices, and representation assumptions — alongside its
+function signatures.
 
-Group code around the information and decisions it owns, not just the order in
-which steps happen. Splitting parsing, validation, and execution into different
-files can be useful, but not if all three must independently know every detail
-of the same private representation. Avoid back-door leakage, where two modules
-quietly depend on the same format or policy decision without an explicit
-interface between them.
+Group code around the information and decisions it owns rather than step order
+alone. Splitting parsing, validation, and execution into different files can be
+useful, but not if all three must independently know every detail of the same
+private representation. Avoid back-door leakage, where two modules quietly
+depend on the same format or policy decision without an explicit interface
+between them.
 
 - Keep representation choices and resource lifetimes with their owner.
 - Do not expose internals merely because another layer could configure them.
@@ -125,8 +124,8 @@ schema is justified only when it removes more complexity than it introduces.
 
 ## Make common use straightforward
 
-An interface should express the operation the caller needs, not a tour of the
-implementation. Keep ordinary calls simple, with sensible defaults where the
+Design each interface around the operation the caller needs rather than exposing
+internal steps. Keep ordinary calls simple, with sensible defaults where the
 owner has enough information to choose them. Avoid overexposure: routine callers
 should not have to learn rare modes or options just to use the common case.
 Before exporting a configuration parameter, ask whether the caller actually has
@@ -147,9 +146,9 @@ Hidden cross-call state can make independent uses interfere; put state in an
 explicit owner where the interface needs independent instances. Do not add
 another operation merely to compensate for an implementation defect.
 
-Keep the interface documentation separate from implementation notes. The caller
-needs the contract, not the internal algorithm. Someone modifying the algorithm
-needs its invariants and reasoning, not a second copy of the public contract.
+Keep interface documentation separate from implementation notes: give callers
+the contract and maintainers the algorithm's invariants and reasoning, without
+duplicating the public contract inside implementation notes.
 
 ## Split code when the boundary helps
 
@@ -176,10 +175,9 @@ than applying a slogan about small functions.
   deliberate ambient-context idioms such as Go's `context.Context`, Zig
   allocators, or kernel `gfp_t` flags, it signals misplaced ownership or a
   missing boundary. A context object is useful only when it has a coherent owner
-  and purpose, not as a reason to make shared mutable state global.
-- Remove duplicated knowledge, not every repeated line. A small amount of
-  obvious repetition may be clearer than an abstraction with callbacks and
-  branches for unrelated cases.
+  and purpose, rather than as a way to make shared mutable state global.
+- Consolidate duplicated knowledge while tolerating small, obvious repetition
+  where an abstraction would add callbacks or branches for unrelated cases.
 
 ## Simplify failure without hiding it
 
@@ -216,8 +214,8 @@ Specify the important failure details:
 
 In file materializers, distinguish a single atomic replacement from a sequence
 of renames with a recovery path. In wrappers, distinguish environment cleanup
-from network isolation. Those are behavioral guarantees, not interchangeable
-adjectives.
+from network isolation. State the exact behavioral guarantee each mechanism
+provides.
 
 At an input boundary, check the type, range, size, and resource assumptions the
 operation actually depends on. Handle empty input and end-of-input deliberately,
@@ -262,13 +260,14 @@ into the same shape.
 
 ## Keep control flow and local state understandable
 
-Use a useful intermediate name to explain a dense expression, not merely to give
-every expression a variable. Keep variables near their use, reduce the number of
-values that are simultaneously relevant, and avoid reusing one name for
-unrelated states. Prefer values that do not change once established when that
-fits the operation. Follow each decision closely with its action: handle a
-result where it is discovered when that removes a `found` or `done` bookkeeping
-variable carried to later code without violating ordering or cleanup.
+Introduce an intermediate variable when its name clarifies a dense expression,
+rather than giving every expression a variable. Keep variables near their use,
+reduce the number of values that are simultaneously relevant, and avoid reusing
+one name for unrelated states. Prefer values that do not change once established
+when that fits the operation. Follow each decision closely with its action:
+handle a result where it is discovered when that removes a `found` or `done`
+bookkeeping variable carried to later code without violating ordering or
+cleanup.
 
 When boolean logic or case analysis grows tangled, check whether De Morgan's
 laws or the complementary condition (for example, how two ranges fail to
@@ -283,8 +282,8 @@ expressions and surrounding code.
 Keep related work together and order it so a reader can follow the state
 transitions. After editing a branch, reread the whole function rather than just
 the diff hunk to see whether the surrounding control flow stayed clear. Extract
-a genuinely separate subproblem when the resulting interface helps, not simply
-because a few lines can be named. Reuse suitable existing libraries before
+a helper when it isolates a genuine subproblem behind a clear contract, rather
+than whenever a few lines can be named. Reuse suitable existing libraries before
 writing another implementation, while accounting for the dependency and
 adaptation costs.
 
@@ -317,9 +316,9 @@ Document non-obvious data layouts, valid states, and state-machine transitions,
 along with parser position, stack layout, coordinate systems, or synchronization
 rules when they genuinely help someone understand the code. Domain-teaching
 comments that explain a mathematical property, algorithm, or data structure are
-valuable even when the concept is not specific to the codebase: judge what is
-familiar by the intended reader, not by what the author already knows. Put
-cross-module design rationale at the single natural change point, or in one
+valuable even when the concept is not specific to the codebase: judge
+familiarity by the intended reader rather than what the author already knows.
+Put cross-module design rationale at the single natural change point, or in one
 focused design note referenced from the affected files rather than maintaining
 duplicate explanations.
 
@@ -345,9 +344,9 @@ other place or required sequence and why. Prefer removing the hidden coupling
 when practical, but do not delete the warning before the coupling is gone.
 
 A comment that only restates an obvious assignment or costs at least as much
-effort to read as the code it repeats adds another thing to maintain; remove
-that noise, not the contract, rationale, or invariant explanation that prevents
-a future bug.
+effort to read as the code it repeats adds maintenance noise; remove that noise
+while keeping the contract, rationale, and invariant notes that prevent future
+bugs.
 
 ### Keep comments current
 
@@ -355,16 +354,17 @@ Write the interface description while designing the interface. Names and
 comments often look clear to the author who already has the implementation in
 mind; check what an unfamiliar reader still has to reconstruct. If the
 description takes a long explanation full of exceptions, check whether the
-design can be simpler. Writing the explanation is a useful design check, not a
-substitute for working code or tests.
+design can be simpler. Writing the explanation serves as a design check
+alongside working code and tests, and does not substitute for them.
 
 When code changes, update nearby comments and cross-module notes in the same
 logical change. Keep a durable constraint near the code that depends on it; Git
 history is not enough for someone trying to use the interface today.
 
-Use history for discarded implementations, not blocks of old executable code
-kept as backups. Intentionally disabled configuration examples and archived
-references are different: understand their purpose before deleting them.
+Leave discarded implementations in Git history instead of keeping blocks of old
+executable code as backups. Intentionally disabled configuration examples and
+archived references are different: understand their purpose before deleting
+them.
 
 If work or a feature is intentionally omitted or deferred, record the reason,
 the actual limitation, and the natural extension point in a design note, with an
@@ -373,9 +373,9 @@ branches or vague `TODO`, `FIXME`, or "temporary" labels.
 
 ## Write clear prose
 
-For English explanations, choose an order that answers the reader's question,
-not the order in which the writer discovered the answer. Keep the author's
-meaning, register, and natural voice rather than adding a generic polish.
+Order English explanations to answer the reader's question first rather than
+following discovery order. Keep the author's meaning, register, and natural
+voice rather than adding generic polish.
 
 - Give each paragraph a clear purpose. Lead with its point or a useful
   transition, then supply the explanation or evidence it needs. Use paragraph
@@ -383,13 +383,16 @@ meaning, register, and natural voice rather than adding a generic polish.
 - Use concrete nouns and verbs. Name the actor when that helps explain
   responsibility; use the passive when the actor is unknown or the result is the
   useful focus. Do not invent an actor merely to avoid a passive sentence.
-- Prefer direct statements and instructions. Keep precise negatives,
-  preconditions, and uncertainty when they affect meaning; clarity does not
-  justify turning a qualified observation into a stronger claim.
-- Cut filler, repetition, and decorative wording, not needed detail. Familiar
-  words usually work better than inflated ones; explain unfamiliar abbreviations
-  instead of making the reader decode them. Keep technical terms when precision
-  requires them.
+- Put statements in positive form: say what something is or does rather than
+  defining it by negation (prefer _forgot_ over _did not remember_, _ignored_
+  over _did not pay attention to_). Keep precise negatives, preconditions,
+  safety limits, uncertainty, and contrasts where a reader could plausibly
+  believe or do the negated half; clarity does not justify turning a qualified
+  observation into a stronger claim.
+- Cut filler, repetition, and decorative wording while keeping needed detail.
+  Familiar words usually work better than inflated ones; explain unfamiliar
+  abbreviations instead of making the reader decode them. Keep technical terms
+  when precision requires them.
 - Keep modifiers near what they modify and make pronoun references clear. Use
   parallel forms for related steps or comparisons, and consistent tense for the
   same time frame. Keep the main point from being buried in qualifications.
@@ -400,9 +403,29 @@ meaning, register, and natural voice rather than adding a generic polish.
 - Keep living documents, plans, and comments focused on the final state and
   durable constraints rather than discarded attempts, removed-item changelogs,
   war stories, or meta-narration about how the document is organized; keep
-  session iteration history in conversation replies. Avoid punchy slogans,
-  dramatic antithesis, and motivational filler in favor of plain descriptive
-  headings.
+  session iteration history in conversation replies. Write complete, ordinary
+  sentences and plain descriptive headings; avoid rhetorical `"It's X, not Y"`
+  contrasts (`"This isn't a bug. It's a design flaw."`), dramatic micro-prose
+  (`"He didn't answer. He didn't need to."`), choppy staccato fragment stacks
+  (`"Silently. Efficiently. Without leaving a trace."`), punchy slogans, and
+  motivational filler.
+- Match technical documentation to the reader's stage across three distinct
+  formats: first contact plus a short, playtested quick-start tutorial (what it
+  does, why care, honest tradeoffs, and a fast working path that teaches sound
+  habits), topical conceptual guides explaining how pieces fit together (with a
+  table of contents for long guides), and complete hand-written reference
+  material. Source code, tests (which emphasize edge cases over routine paths),
+  docstrings (which require knowing symbol names first), and auto-generated API
+  dumps help after the reader knows the system and do not substitute for
+  documentation.
+- Format documentation for online skimming and lexical consistency: keep
+  paragraphs short (roughly 3–6 sentences), break up walls of text with
+  descriptive headings, lists, tables, callouts, and inline code markup rather
+  than filler transitions, and reuse the same exact term for a concept instead
+  of reaching for a thesaurus. Draft first without self-censoring, then make 2–3
+  slow editing passes (or ask another reviewer to edit) for consistency and
+  written tics, keeping living documentation versioned in Git beside the code
+  rather than in an unversioned wiki.
 - Before committing to a schedule, budget, or scope, verify primary-source sizes
   and rates (such as page counts, durations, or quotas) against the available
   time or resource cap instead of estimating by item count.
@@ -510,8 +533,8 @@ implementation details a mock can assert.
   execution.
 
 Test during development rather than deferring all feedback until the end.
-Test-first development is one useful technique, not a replacement for interface
-design or a required sequence for every task. Choose checks that produce useful
+Test-first development is one option alongside explicit interface design and is
+not a required sequence for every task. Choose checks that produce useful
 contracts, trustworthy results, and a design that can still change.
 
 A passing test only establishes what it exercised. Do not call an untested
@@ -572,15 +595,16 @@ harness and executed artifact too: verify which binary, store path, generated
 configuration, and environment actually ran, and whether the check can
 distinguish failure from success. Reduce the input or change range while
 preserving the failure, and choose experiments that distinguish specific
-hypotheses. Repeated offsets or size thresholds are clues, not diagnoses. For
-intermittent failures, compare environments and record the conditions and
-frequency instead of claiming a deterministic reproducer.
+hypotheses. Treat repeated offsets or size thresholds as clues to investigate
+rather than diagnoses. For intermittent failures, compare environments and
+record the conditions and frequency instead of claiming a deterministic
+reproducer.
 
 Keep useful invariant checks or supported diagnostics when they justify their
 cost; remove temporary probes rather than leaving commented-out debugging code.
 Keep investigation notes — hypothesis, the change that tests it, observation,
-and conclusion — separately from comments and commit rationale. Commit the
-contract or constraint, not the sequence of unsuccessful attempts.
+and conclusion — separate from comments and commit rationale, and commit the
+resulting contract or constraint rather than the sequence of failed attempts.
 
 Prefer simple concurrency and explicit ownership. Know which operation can run
 at the same time, how it is cancelled, and who waits for workers to finish.
@@ -723,3 +747,13 @@ self-review. Before asking others to read a change:
   [Publisher page](https://www.pearson.com/en-au/subject-catalog/p/elements-of-style-the/P200000002160/9780205309023).
   Chapters II and V: composition, clarity, concise expression, natural voice,
   and revision. English usage examples need their audience and context.
+- Steve Losh,
+  [Teach, Don't Tell](https://stevelosh.com/blog/2013/09/teach-dont-tell/)
+  (2013). Documentation as teaching across first contact, quick-start ("black
+  triangle"), topical guides, and hand-written reference; why source, tests,
+  docstrings, wikis, and autodoc do not replace real docs.
+- Jacob Kaplan-Moss,
+  [Writing Great Documentation](https://jacobian.org/series/great-documentation/)
+  (2009). Tutorials, topical guides, and reference material; online-skimming
+  formatting, approachable technical style, and separating drafting from
+  editing.

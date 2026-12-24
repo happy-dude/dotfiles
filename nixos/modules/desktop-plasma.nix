@@ -34,15 +34,10 @@
     };
   };
 
-  # Module-managed for Chromium native messaging host registration (installs no
-  # browser package), firewall ports (KDE Connect), and kpmcore polkit rules.
+  # Module-managed for firewall ports (KDE Connect) and kpmcore polkit rules.
   # Disable KDE PIM (KMail/Kontact/Merkuro/Akonadi): Thunderbird and aerc own
   # email on nova.
   programs = {
-    chromium = {
-      enable = true;
-      enablePlasmaBrowserIntegration = true;
-    };
     kde-pim.enable = false;
     kdeconnect.enable = true;
     partition-manager.enable = true;
