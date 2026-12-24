@@ -409,6 +409,23 @@ voice rather than adding generic polish.
   (`"He didn't answer. He didn't need to."`), choppy staccato fragment stacks
   (`"Silently. Efficiently. Without leaving a trace."`), punchy slogans, and
   motivational filler.
+- Match technical documentation to the reader's stage across three distinct
+  formats: first contact plus a short, playtested quick-start tutorial (what it
+  does, why care, honest tradeoffs, and a fast working path that teaches sound
+  habits), topical conceptual guides explaining how pieces fit together (with a
+  table of contents for long guides), and complete hand-written reference
+  material. Source code, tests (which emphasize edge cases over routine paths),
+  docstrings (which require knowing symbol names first), and auto-generated API
+  dumps help after the reader knows the system and do not substitute for
+  documentation.
+- Format documentation for online skimming and lexical consistency: keep
+  paragraphs short (roughly 3–6 sentences), break up walls of text with
+  descriptive headings, lists, tables, callouts, and inline code markup rather
+  than filler transitions, and reuse the same exact term for a concept instead
+  of reaching for a thesaurus. Draft first without self-censoring, then make 2–3
+  slow editing passes (or ask another reviewer to edit) for consistency and
+  written tics, keeping living documentation versioned in Git beside the code
+  rather than in an unversioned wiki.
 - Before committing to a schedule, budget, or scope, verify primary-source sizes
   and rates (such as page counts, durations, or quotas) against the available
   time or resource cap instead of estimating by item count.
@@ -730,3 +747,13 @@ self-review. Before asking others to read a change:
   [Publisher page](https://www.pearson.com/en-au/subject-catalog/p/elements-of-style-the/P200000002160/9780205309023).
   Chapters II and V: composition, clarity, concise expression, natural voice,
   and revision. English usage examples need their audience and context.
+- Steve Losh,
+  [Teach, Don't Tell](https://stevelosh.com/blog/2013/09/teach-dont-tell/)
+  (2013). Documentation as teaching across first contact, quick-start ("black
+  triangle"), topical guides, and hand-written reference; why source, tests,
+  docstrings, wikis, and autodoc do not replace real docs.
+- Jacob Kaplan-Moss,
+  [Writing Great Documentation](https://jacobian.org/series/great-documentation/)
+  (2009). Tutorials, topical guides, and reference material; online-skimming
+  formatting, approachable technical style, and separating drafting from
+  editing.

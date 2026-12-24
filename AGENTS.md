@@ -146,9 +146,12 @@ the document that covers it:
   `commit-msg` hook enforces this policy for every commit and preserves any
   initial `Assisted-by:` trailer. See
   <https://www.kernel.org/doc/html/latest/process/submitting-patches.html>.
-- Keep documentation close to the problem being solved. Explain the relevant
-  behavior, then the change or workaround. A short paragraph is often enough;
-  use a list when there are separate steps or choices.
+- Keep documentation close to the problem being solved, versioned in Git beside
+  the code, and matched to the reader's stage (quick-start tutorial, conceptual
+  guide, or hand-written reference — source, tests, docstrings, and autodoc
+  complement real docs rather than replacing them). Keep online paragraphs
+  short, use visual signposts (headings, lists, tables, inline code), and reuse
+  one exact term per concept instead of rotating synonyms.
 - For English prose, give each paragraph a clear point, use concrete nouns and
   verbs, and make references explicit. Keep related words together and related
   steps parallel. Cut repetition while keeping evidence and genuine uncertainty.
