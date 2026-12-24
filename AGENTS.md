@@ -151,9 +151,10 @@ the document that covers it:
   use a list when there are separate steps or choices.
 - For English prose, give each paragraph a clear point, use concrete nouns and
   verbs, and make references explicit. Keep related words together and related
-  steps parallel. Cut repetition, not evidence or genuine uncertainty. Prefer
-  active voice when the actor matters; retain passive voice when it gives the
-  right focus. Revise the organization before polishing individual sentences.
+  steps parallel. Cut repetition while keeping evidence and genuine uncertainty.
+  Prefer active voice when the actor matters; retain passive voice when it gives
+  the right focus. Revise the organization before polishing individual
+  sentences.
 - Give concrete paths, commands, and configuration examples. If a workaround
   depends on a nightly build, operating system, or package version, say which
   one. Separate what was checked from what still needs investigating. Use `ref:`
@@ -172,11 +173,12 @@ the document that covers it:
     version strings and commit hashes, source permalinks, addresses or line
     numbers (with hex alongside decimal when both help), compact before/after
     blocks or state tables, and the arithmetic when a number is the point.
-  - Write for the next reader, not just the current author. State loaded
-    definitions or assumptions up front, say what was confirmed and how, what
-    was ruled out, and what is still a guess (phrased as a question or with
-    "perhaps", paired with the specific check needed), and plainly decline to
-    opine outside firsthand experience instead of padding a generic take.
+  - Write primarily for the next reader; the current author already holds the
+    context. State loaded definitions or assumptions up front, say what was
+    confirmed and how, what was ruled out, and what is still a guess (phrased as
+    a question or with "perhaps", paired with the specific check needed), and
+    plainly decline to opine outside firsthand experience instead of padding a
+    generic take.
   - Point to related issues, prior art, and upstream docs, quoting the passage
     that matters rather than paraphrasing it.
   - Report dead ends, unreliable tools, and fixes that did not work as plainly
@@ -208,13 +210,14 @@ the document that covers it:
     motivational filler; use plain descriptive headings and keep session
     iteration notes in chat. Reference examples live in
     [Owner voice examples](docs/software-design.md#owner-voice-examples).
-- For a bug report, lead with the symptom and impact, not a proposed diagnosis.
-  State what was expected and what actually happened. Include the exact error,
-  commands, relevant input, versions, and environment needed to reproduce it.
-  Reduce the example without removing the conditions that trigger the failure.
-  For an intermittent issue, give the observed frequency and conditions rather
-  than claiming the reproducer always fails. Keep hypotheses and workarounds
-  separate from observations; a patch does not replace the problem description.
+- For a bug report, lead with the symptom and impact before proposing a
+  diagnosis. State what was expected and what actually happened. Include the
+  exact error, commands, relevant input, versions, and environment needed to
+  reproduce it. Reduce the example without removing the conditions that trigger
+  the failure. For an intermittent issue, give the observed frequency and
+  conditions rather than claiming the reproducer always fails. Keep hypotheses
+  and workarounds separate from observations; a patch does not replace the
+  problem description.
 - Preserve useful evidence before resets, reinstalls, or other recovery steps.
   Keep the full log of the first failure intact alongside any short excerpt,
   then make a redacted copy for sharing. Credentials, private data, and memory
@@ -312,8 +315,8 @@ the document that covers it:
   reviewing the change and taking responsibility for it. Use human `Tested-by:`
   and `Reviewed-by:` tags only with the required permission and while they still
   apply to the revision; substantial changes may need renewed testing or review.
-  Record coding assistance with the actual `Assisted-by:` metadata, not a
-  simulated human review tag.
+  Record coding assistance with actual `Assisted-by:` metadata rather than
+  simulated human review tags.
 - Follow the subsystem's maintainer profile for its target tree, checks,
   submission format, and review cadence. For kernel email discussions, use
   plain-text patches and trimmed inline replies. Prioritize regressions and
@@ -374,9 +377,9 @@ the document that covers it:
   documented exclusions; `update.sh update` performs this formatting and
   validation automatically, but manual edits do not. Never run a live
   `home-manager switch` without explicit confirmation.
-- The README's GNU Stow instructions are deferred documentation debt, not the
-  active Linux bootstrap. Native `/nix` is visible to host processes, so
-  immutable host-facing assets may use ordinary Home Manager store links. Use
+- Home Manager is the active Linux bootstrap; the README's GNU Stow instructions
+  are deferred documentation debt. Native `/nix` is visible to host processes,
+  so immutable host-facing assets may use ordinary Home Manager store links. Use
   `mkOutOfStoreSymlink` or home-directory materialization only when live
   editability or writable/generated state requires it.
 - Do not prepend `/nix/var/nix/profiles/default/bin` in shared Fish

@@ -387,19 +387,19 @@ checks/build → `home-manager switch --flake .` workflow for persistent changes
 (`Language agent: translation / dictionary / grammar / OCR / TTS tooling` and
 `Aspell spellcheck-backed word validation for Esperanto/Italian/Polish/Spanish`)
 and the deployed Rime data path (`~/.local/share/fcitx5/rime/`). Update both
-prompts when those headings, package names, or paths change; they are maintained
-documentation, not generated files. `docs/software-design.md` is the detailed
-design, testing, and comment reference, while `AGENTS.md`,
-`agents/prompts/kernel.md`, and `agents/prompts/kagi-kernel.md` carry condensed
-operational projections of it. No check compares the three, so a convention
-changed in one is changed in the others by hand; `kagi-prompt-budget` measures
-the 20,000-character Kagi limit and `agents-md-budget` enforces the 32,768-byte
-`AGENTS.md` ceiling. Because `kagi-kernel.md` is a shell-free chat prompt near
-its 20,000-character cap, it deliberately omits shell-dependent or budget-heavy
-additions (such as the AI review-tier and cleanup-stop clauses) unless they
-displace lower-priority text. The canonical Markdown is the only source to
-update: Nix generates Codex agents and profile templates during evaluation, so
-there is no manual regeneration step or generated-file drift to commit.
+prompts by hand when those headings, package names, or paths change.
+`docs/software-design.md` is the detailed design, testing, and comment
+reference, while `AGENTS.md`, `agents/prompts/kernel.md`, and
+`agents/prompts/kagi-kernel.md` carry condensed operational projections of it.
+No check compares the three, so a convention changed in one is changed in the
+others by hand; `kagi-prompt-budget` measures the 20,000-character Kagi limit
+and `agents-md-budget` enforces the 32,768-byte `AGENTS.md` ceiling. Because
+`kagi-kernel.md` is a shell-free chat prompt near its 20,000-character cap, it
+deliberately omits shell-dependent or budget-heavy additions (such as the AI
+review-tier and cleanup-stop clauses) unless they displace lower-priority text.
+The canonical Markdown is the only source to update: Nix generates Codex agents
+and profile templates during evaluation, so there is no manual regeneration step
+or generated-file drift to commit.
 
 `agents/prompts/nix-maintainer.md` is the Nix packaging and review agent for any
 repository, not this one in particular. It carries only Nix-specific guidance
@@ -407,12 +407,12 @@ and points to `docs/software-design.md` and `AGENTS.md` for design, prose, and
 commit trailers. Update it when the pinned nixpkgs renames an interface it
 names.
 
-The package lists embedded in those prompts are caches, not sources of truth.
-Each prompt tells the agent to inspect `home.nix` before deciding whether a tool
-is installed and to trust the live configuration when the two disagree. The
-prompts still need updates when `home.nix` changes because their documentation,
-examples, and package references can drift; the live check merely makes stale
-guidance detectable.
+The package lists embedded in those prompts are cached copies; `home.nix` and
+`dictionaries/` are the sources of truth. Each prompt tells the agent to inspect
+`home.nix` before deciding whether a tool is installed and to trust the live
+configuration when the two disagree. The prompts still need updates when
+`home.nix` changes because their documentation, examples, and package references
+can drift; the live check merely makes stale guidance detectable.
 
 ## Vim and Emacs ownership
 
