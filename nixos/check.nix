@@ -51,6 +51,26 @@
   vmDrvPath = builtins.unsafeDiscardStringContext cfg.system.build.vm.drvPath;
   buildDirSetting = cfg.nix.settings.build-dir or null;
   resolvedMdns = (cfg.services.resolved.settings.Resolve or {}).MulticastDNS or null;
+  chromiumOpts = cfg.programs.chromium.extraOpts or {};
+  chromiumRec = cfg.programs.chromium.extraOptsRecommended or {};
+  siteSearches = chromiumOpts.SiteSearchSettings or [];
+  siteShortcutsLower = map (e: lib.toLower (e.shortcut or "")) siteSearches;
+  defaultSearchKwLower = lib.toLower (chromiumOpts.DefaultSearchProviderKeyword or "");
+  badSiteSearch =
+    lib.filter (
+      e:
+        (e.name or "")
+        == ""
+        || (e.shortcut or "") == ""
+        || lib.hasPrefix "@" (e.shortcut or "")
+        || lib.hasInfix " " (e.shortcut or "")
+        || lib.toLower (e.shortcut or "") == defaultSearchKwLower
+        || !(e.allow_user_override or false)
+        || !(lib.hasPrefix "https://" (e.url or ""))
+        || !(lib.hasInfix "{searchTerms}" (e.url or ""))
+    )
+    siteSearches;
+  managedRecOverlap = builtins.attrNames (builtins.intersectAttrs chromiumOpts chromiumRec);
   problems =
     lib.optional (lib.attrNames nixosConfigurations != ["nova" "nova-installer"])
     "nixosConfigurations changed (${lib.concatStringsSep ", " (lib.attrNames nixosConfigurations)}) — update nixos/check.nix"
@@ -122,6 +142,22 @@
     "nova: users.users.schan.autoSubUidGidRange must be enabled for rootless podman/distrobox"
     ++ lib.optional (!(cfg.programs.chromium.enable && cfg.programs.chromium.enablePlasmaBrowserIntegration && cfg.environment.etc ? "chromium/native-messaging-hosts/org.kde.plasma.browser_integration.json"))
     "nova: programs.chromium.enablePlasmaBrowserIntegration must install Chromium's Plasma native messaging manifest"
+    ++ lib.optional (!(cfg.environment.etc ? "chromium/policies/managed/default.json" && cfg.environment.etc ? "chromium/policies/managed/extra.json" && cfg.environment.etc ? "chromium/policies/recommended/extra.json"))
+    "nova: programs.chromium must emit managed and recommended policy JSON files"
+    ++ lib.optional (!(cfg.programs.chromium.defaultSearchProviderEnabled or false) || (chromiumOpts.DefaultSearchProviderName or null) != "Kagi" || defaultSearchKwLower != "k")
+    "nova: programs.chromium must enable Kagi (keyword k) as default search provider"
+    ++ lib.optional (managedRecOverlap != [])
+    "nova: programs.chromium keys cannot be both managed and recommended: ${lib.concatStringsSep ", " managedRecOverlap}"
+    ++ lib.optional (chromiumRec ? SiteSearchSettings || !(chromiumOpts ? SiteSearchSettings))
+    "nova: SiteSearchSettings must stay in managed extraOpts (Chromium prohibits it at recommended level)"
+    ++ lib.optional (chromiumOpts ? HttpsOnlyMode || (chromiumRec.HttpsOnlyMode or null) != "force_enabled")
+    "nova: HttpsOnlyMode must stay recommended (user-overridable) rather than locked in managed extraOpts"
+    ++ lib.optional (chromiumOpts ? DefaultDownloadDirectory || chromiumRec ? DefaultDownloadDirectory)
+    "nova: omit DefaultDownloadDirectory (Linux policy parser does not expand \${user_home})"
+    ++ lib.optional (siteSearches == [] || lib.length siteShortcutsLower != lib.length (lib.unique siteShortcutsLower) || badSiteSearch != [])
+    "nova: programs.chromium SiteSearchSettings entries must be non-empty, case-insensitively unique, HTTPS, allow_user_override = true, contain {searchTerms}, and avoid colliding with default keyword ${defaultSearchKwLower}"
+    ++ lib.optional (!(hasPkg "bitwarden-desktop" cfg.environment.systemPackages))
+    "nova: environment.systemPackages must include bitwarden-desktop for polkit biometric unlock registration"
     ++ lib.optional (hasHmProfile && novaHome.dotfiles.profile.hasSolaar && !cfg.hardware.logitech.wireless.enable)
     "nova: ${hmProfileKey} sets hasSolaar = true, so NixOS must enable hardware.logitech.wireless udev rules"
     ++ lib.optional (cfg.services.avahi.enable && cfg.services.resolved.enable && resolvedMdns != false)
