@@ -1,5 +1,12 @@
 # Fedora Kinoite with native Determinate Nix
 
+> **Archived:** `worldmind` migrated to NixOS (`nova`) in Dec 2026 and the
+> Kinoite Home Manager profile was retired after commit `54d7329a`. Kept as
+> historical reference for the offline 512 GB cold-rollback SSD. On that SSD,
+> check out `54d7329a` before running `home-manager switch` (`HEAD`'s `schan`
+> profile sets `isNixOS = true` and `lib/host-guard.nix` refuses activation on
+> non-NixOS hosts).
+
 This runbook records the native Nix installation on `worldmind` and the checks
 needed to reproduce or maintain it. The host is Fedora Kinoite with
 OSTree/composefs, not NixOS. Home Manager manages the user environment; Fedora

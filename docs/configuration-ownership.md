@@ -18,10 +18,10 @@ links `emacs/org-dir-locals.el`, creates the mutable `~/org/Archive` and
 graphical user session, and associates `org-protocol://` URLs with the dedicated
 URL-aware `emacs-org-protocol.desktop`. Protocol captures reuse one graphical
 client frame instead of Org's split-window display action. The canonical Firefox
-bookmarklet, optional `org` keyword, Flatpak portal flow, and validation steps
-are documented in `docs/emacs-org-protocol.md`. The derived Org Roam database
-and undo-tree history stay under the local XDG cache and must not be
-synchronized with the authoritative `~/org` files. Roswell itself remains
+bookmarklet, optional `org` keyword, sandboxed-browser portal notes, and
+validation steps are documented in `docs/emacs-org-protocol.md`. The derived Org
+Roam database and undo-tree history stay under the local XDG cache and must not
+be synchronized with the authoritative `~/org` files. Roswell itself remains
 Nix-built, but the copied helper and standalone `ros_swank` launcher are not
 deployed; Nix-installed SLIME starts Swank through `ros -Q run`.
 
@@ -114,18 +114,18 @@ and installs StyLua's config under `~/.config/stylua`.
   text bindings and SSH terminfo and environment setup stay in Ghostty.
 
 - **`desktop-apps/`** owns native user-space desktop apps on NixOS profiles
-  without Flatpak (`isNixOS && !hasFlatpak`, i.e. `schan@nova`), including
-  `audacity`, `bazecor`, `firefox`, `firefox-nightly-bin`, `libreoffice-qt`,
-  `oscar`, `qview`, `signal-desktop`, `thunderbird`, `transmission_4-qt`,
-  `ungoogled-chromium`, `vlc`, and a Wayland/Fcitx-wrapped `zoom` (`zoom-us`,
-  whose launcher prepares `~/.config/zoomus.conf` with `xwayland=false` unless
-  `ZOOM_XWAYLAND=1`). It also links `~/.mozilla/native-messaging-hosts/` to
-  NixOS-owned manifests under `/run/current-system/sw/lib/mozilla/` so
-  standalone Firefox builds find Plasma Browser Integration and Mozilla VPN. Its
-  `registerNativeDesktopMimeDefaults` activation hook sets default handlers via
-  `xdg-mime` so `~/.config/mimeapps.list` stays a writable regular file shared
-  with KDE System Settings and `emacs/default.nix`'s `registerOrgProtocol`;
-  declared MIME types are reasserted on every switch.
+  (`isNixOS`, i.e. `schan`), including `audacity`, `bazecor`, `firefox`,
+  `firefox-nightly-bin`, `libreoffice-qt`, `oscar`, `qview`, `signal-desktop`,
+  `thunderbird`, `transmission_4-qt`, `ungoogled-chromium`, `vlc`, and a
+  Wayland/Fcitx-wrapped `zoom` (`zoom-us`, whose launcher prepares
+  `~/.config/zoomus.conf` with `xwayland=false` unless `ZOOM_XWAYLAND=1`). It
+  also links `~/.mozilla/native-messaging-hosts/` to NixOS-owned manifests under
+  `/run/current-system/sw/lib/mozilla/` so standalone Firefox builds find Plasma
+  Browser Integration and Mozilla VPN. Its `registerNativeDesktopMimeDefaults`
+  activation hook sets default handlers via `xdg-mime` so
+  `~/.config/mimeapps.list` stays a writable regular file shared with KDE System
+  Settings and `emacs/default.nix`'s `registerOrgProtocol`; declared MIME types
+  are reasserted on every switch.
 - **`nixos/`** owns NixOS 26.11 host configurations (`nixos/hosts/nova/` for the
   host and `nova-installer` live ISO) and shared system modules under
   `nixos/modules/` (`fedora-defaults.nix`, `desktop-plasma.nix`,
@@ -360,10 +360,9 @@ and installs StyLua's config under `~/.config/stylua`.
   panel edits made in the session are lost; turn it on only when Home Manager
   should own the whole panel. Cursor and icon themes are declared here, and
   Plasma copies them to GTK itself, so Home Manager's `gtk` module stays off.
-  Only declared libinput keys are reset. When Okular is installed as a user
-  Flatpak, its declared preferences also merge into
-  `~/.var/app/org.kde.okular/config/okularpartrc`; other app settings survive.
-  Dolphin's folder views are written to
+  Only declared libinput keys are reset. Okular's declared preferences merge
+  into `~/.config/okularpartrc`; other app settings survive. Dolphin's folder
+  views are written to
   `~/.local/share/dolphin/view_properties/global/.directory` and
   `~/Downloads/.directory`, as regular files Dolphin can update; activation
   resets their declared keys. When a folder's view is changed in Dolphin, it
@@ -378,9 +377,9 @@ and installs StyLua's config under `~/.config/stylua`.
   activation performs no mutable npm work.
 
 The active `kernel.md` and `language.md` prompts describe the repository's Home
-Manager profiles (`schan` on Fedora Kinoite, `schan@nova` on NixOS, and
-`stachan` on Ubuntu) and `nixosConfigurations.nova`. Both direct agents to
-verify packages before installing — `kernel.md` with
+Manager profiles (`schan` on NixOS `nova`, and `stachan` on Ubuntu) and
+`nixosConfigurations.nova`. Both direct agents to verify packages before
+installing — `kernel.md` with
 `nix search`/`nix build --no-link`/`nix-instantiate --eval`, `language.md` with
 `nix search` — and to follow the propose → confirm → edit → `nix fmt .` → locked
 checks/build → `home-manager switch --flake .` workflow for persistent changes.

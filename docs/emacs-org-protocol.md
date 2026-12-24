@@ -308,12 +308,12 @@ The quoted selection and notes go under the note's `* Notes` heading. When a
 node with that reference already exists, Org Roam files the capture at the end
 of that node's `* Notes` heading instead of creating a new file.
 
-### Flatpak Firefox
+### Browser dispatch and sandboxed Firefox troubleshooting
 
-Flatpak Firefox dispatches external URLs through the desktop portal. A host-side
-`xdg-open org-protocol://...` test validates the desktop entry and Emacs, but it
-does not exercise the Flatpak-to-portal boundary. Test the actual bookmarklet in
-Firefox as a separate step.
+A host-side `xdg-open org-protocol://...` test validates the desktop entry and
+Emacs, while clicking the bookmarklet in Firefox exercises the browser's own
+handler lookup (and the desktop portal boundary on sandboxed browsers such as
+Flatpak Firefox).
 
 Use this temporary bookmarklet to confirm that Firefox can read the selection
 before diagnosing external URL dispatch:
@@ -327,7 +327,7 @@ If the selection test works and Emacs opens without receiving a capture, verify
 the handler and refresh the desktop application cache:
 
 ```bash
-flatpak ps | rg -i firefox
+pgrep -af firefox
 xdg-mime query default x-scheme-handler/org-protocol
 gio mime x-scheme-handler/org-protocol
 update-desktop-database ~/.local/share/applications

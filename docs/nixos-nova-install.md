@@ -11,7 +11,7 @@ The existing 512 GB Fedora Kinoite SSD stays untouched as a cold rollback.
 | Host OS      | NixOS 26.11 (`nixpkgs-nixos`), `nixosConfigurations.nova`                                                                    |
 | Installer    | `nixosConfigurations.nova-installer` (custom live ISO with out-of-tree `bcachefs`)                                           |
 | Kernel       | `pkgs.linuxPackages_latest` + NixOS `bcachefs` module                                                                        |
-| User profile | Standalone Home Manager (`nixpkgs-unstable`), `homeConfigurations."schan@nova"`                                              |
+| User profile | Standalone Home Manager (`nixpkgs-unstable`), `homeConfigurations.schan`                                                     |
 | Storage      | Two 4 TB SN7100s in one `--encrypted` bcachefs pool (`metadata_replicas=2`, `data_replicas=2` default)                       |
 | Bootloader   | Two 2 GiB FAT32 ESPs (`/boot`, `/boot-fallback`), Lanzaboote (`systemd-boot` + signed UKIs on both ESPs), `nofail`           |
 | Recovery     | `systemd-boot` `degraded` specialisation UKI (adds `degraded=very` to `/` options in initrd fstab)                           |
@@ -132,9 +132,9 @@ unmounted checks on the host before launching QEMU (inside the guest, QEMU
 reports `QEMU NVMe Ctrl`, so match the two guest drives by the assigned
 `NOVA_DISK0`/`NOVA_DISK1` `/dev/disk/by-id/` serials instead of `SN7100`).
 Because `build.vm` mounts the host `/nix/store` over `virtiofs`, pre-building
-`nova` (and optionally `homeConfigurations."schan@nova"` plus flake inputs) and
-loading its closure DB with `nix-store --load-db` lets `nixos-install --system`
-and `nix copy --no-check-sigs --to /mnt` copy locally without downloading.
+`nova` (and optionally `homeConfigurations.schan` plus flake inputs) and loading
+its closure DB with `nix-store --load-db` lets `nixos-install --system` and
+`nix copy --no-check-sigs --to /mnt` copy locally without downloading.
 
 ### 3.1 Partition, format, and mount
 
@@ -304,9 +304,9 @@ still disabled) before opening the ThinkPad.
      functions -e nova_first_hm_bootstrap
      ```
 
-     `homeConfigurations."schan@nova"` lets plain `--flake ~/dotfiles`,
-     `scripts/update.sh`, and `apply-portable-series.sh` select `schan@nova` on
-     `nova` and `schan` on Kinoite automatically.
+     Plain `--flake ~/dotfiles`, `scripts/update.sh`, and
+     `apply-portable-series.sh` select `homeConfigurations.schan` automatically
+     on `nova`.
 
    - Set per-directory bcachefs options **before** copying files into those
      directories (`bcachefs-tools` 1.39+ uses `set-file-option`; existing inode

@@ -45,8 +45,8 @@ the document that covers it:
   recovery runbook.
 - `docs/fedora-kinoite-determinate-nix.md`,
   `docs/fedora-kinoite-upgrade-rollback.md`, and
-  `docs/fedora-kinoite-migration-history.md`: Kinoite bootstrap, upgrade, and
-  migration docs.
+  `docs/fedora-kinoite-migration-history.md`: archived Fedora Kinoite
+  (`worldmind`) bootstrap, upgrade, and migration records.
 
 ## Working conventions
 
@@ -355,11 +355,10 @@ the document that covers it:
   `python3Packages.*` items. Bare entries only place the library in the Nix
   store; the wrapper is what makes it importable by the `python3` on `PATH`.
   After changing it, verify with a fresh shell: `python3 -c "import <module>"`.
-- Package ownership: on Kinoite (`schan`), keep the base image, use rpm-ostree
-  only for host integration and RPM-only apps (Firefox Nightly), user Flatpak
-  for desktop apps, and Nix/HM for the rest. On NixOS (`nova`), NixOS owns
-  system/root integration (`nixos/`) and HM (`desktop-apps/`) owns native user
-  apps without Flatpak. Never enable `nix-flatpak` on `stachan`.
+- Package ownership: on NixOS (`schan` / `nova`), NixOS owns system and root
+  integration (`nixos/`) while Home Manager (`desktop-apps/`) owns native user
+  apps. On `stachan` (Ubuntu), Home Manager manages Ghostty, Kwi, Zed, CLI, and
+  developer tools.
 - For GUI/GL apps on generic (non-NixOS) Linux, wrap them with
   `config.lib.nixGL.wrap pkgs.<app>` — see `mesa-demos`, `solaar`, and
   `programs.ghostty.package`. Keep wrapper graphics variables inside the wrapped
@@ -376,13 +375,13 @@ the document that covers it:
   validation automatically, but manual edits do not. Never run a live
   `home-manager switch` without explicit confirmation.
 - The README's GNU Stow instructions are deferred documentation debt, not the
-  active Linux bootstrap. Native `/nix` is visible to Kinoite host processes, so
+  active Linux bootstrap. Native `/nix` is visible to host processes, so
   immutable host-facing assets may use ordinary Home Manager store links. Use
   `mkOutOfStoreSymlink` or home-directory materialization only when live
   editability or writable/generated state requires it.
 - Do not prepend `/nix/var/nix/profiles/default/bin` in shared Fish
-  configuration. The Determinate installer exposes Nix on `schan`; on `stachan`
-  the host installer's client stays first on `PATH` while Home Manager validates
+  configuration. NixOS exposes system Nix on `schan`; on `stachan` the host
+  installer's client stays first on `PATH` while Home Manager validates
   `nix.conf` against the locked `nix.package` and takes the Fish completions
   from that same package.
 - tmux enables Ghostty's `extkeys` capability and CSI-u encoding so applications
@@ -401,10 +400,11 @@ home-manager build --flake . --show-trace --no-out-link --no-update-lock-file
 
 `nix fmt .` is the repository-wide style-fix pass for supported, non-submodule
 files and atomically sorts a tracked `.gitmodules` when present. Passing
-`--flake .` lets Home Manager resolve `<user>@<short-host>` (such as
-`schan@nova`) before `<user>`. Strict validation keeps `flake.lock` unchanged
-and builds the selected activation package before any activation. A live switch
-mutates the active profile; run it only after explicit confirmation:
+`--flake .` lets Home Manager resolve `<user>@<short-host>` before `<user>`
+(selecting `schan` on `nova` and `stachan` on work Ubuntu). Strict validation
+keeps `flake.lock` unchanged and builds the selected activation package before
+any activation. A live switch mutates the active profile; run it only after
+explicit confirmation:
 
 ```bash
 home-manager switch --flake . --show-trace --no-update-lock-file
