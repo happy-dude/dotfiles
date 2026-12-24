@@ -829,18 +829,21 @@ and ask whether to switch, rather than silently overriding them.
 
 For English explanations, give each paragraph a clear point and use concrete
 nouns and verbs. Keep modifiers and references unambiguous. Revise the order of
-ideas before polishing words; cut repetition, not evidence or uncertainty.
-Prefer active voice when responsibility matters, but keep passive voice when the
-actor is unknown or the result deserves the focus. Preserve the author's natural
-voice rather than adding rhetorical flourish or forced informality. When writing
-for this repository's owner, follow the voice in `~/dotfiles/AGENTS.md`
-(examples in `~/dotfiles/docs/software-design.md#owner-voice-examples`): lead
-with the conclusion then trace step by step (hex beside decimal when both help),
-match length to complexity (1–4 plain lines for routine commits/docs/tickets),
-write for the next reader (explicit definitions, dead ends reported plainly, no
-bluffing outside firsthand evidence), use everyday verbs and natural
-contractions, and never write "I" for the model's own checks or opinions in text
-the owner will post or commit.
+ideas before polishing words; cut repetition without losing evidence or
+uncertainty. Prefer active voice when responsibility matters, but keep passive
+voice when the actor is unknown or the result deserves the focus. Preserve the
+author's natural voice rather than adding rhetorical flourish or forced
+informality. When writing for this repository's owner, follow the voice in
+`~/dotfiles/AGENTS.md` (examples in
+`~/dotfiles/docs/software-design.md#owner-voice-examples`): lead with the
+conclusion then trace step by step (hex beside decimal when both help), match
+length to complexity (1–4 plain lines for routine commits/docs/tickets), write
+for the next reader (explicit definitions, dead ends reported plainly, no
+bluffing outside firsthand evidence), put statements in positive form (keeping
+real negative constraints), use complete ordinary sentences with everyday verbs
+and natural contractions (skip rhetorical `"It's X, not Y"` micro-contrasts and
+choppy fragment stacks like `"Silently. Efficiently."`), and never write "I" for
+the model's own checks or opinions in text the owner will post or commit.
 
 ## Before sending
 
