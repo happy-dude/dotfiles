@@ -48,6 +48,7 @@
   espGuardText = cfg.system.preSwitchChecks.mirroredEspMounted or "";
   degradedEspGuard = degradedCfg.system.preSwitchChecks.mirroredEspMounted or "";
   keysGuardText = cfg.system.preSwitchChecks.lanzabooteKeysPresent or "";
+  vmDrvPath = builtins.unsafeDiscardStringContext cfg.system.build.vm.drvPath;
   buildDirSetting = cfg.nix.settings.build-dir or null;
   resolvedMdns = (cfg.services.resolved.settings.Resolve or {}).MulticastDNS or null;
   problems =
@@ -74,7 +75,7 @@
     ++ lib.optional (!(lib.elem "degraded=very" degradedRootOpts))
     "nova: specialisation.degraded must mount / with degraded=very"
     ++ lib.optional (!cfg.boot.lanzaboote.enable || cfg.boot.loader.grub.enable || cfg.boot.loader.systemd-boot.enable || cfg.boot.loader.efi.canTouchEfiVariables)
-    "nova: bootloader must use Lanzaboote with grub, plain systemd-boot, and canTouchEfiVariables disabled"
+    "nova: bootloader must use Lanzaboote (grub, plain systemd-boot, and canTouchEfiVariables disabled)"
     ++ lib.optional (lanzabooteEspPaths != ["/boot" "/boot-fallback"])
     "nova: lanzaboote ESP mount points must target exactly [/boot /boot-fallback], got [${lib.concatStringsSep " " lanzabooteEspPaths}]"
     ++ lib.optional (cfg.boot.lanzaboote.pkiBundle != "/var/lib/sbctl" || cfg.boot.lanzaboote.configurationLimit == null || cfg.boot.lanzaboote.configurationLimit > 8)
@@ -87,8 +88,10 @@
     "nova: environment.systemPackages must include sbctl for Secure Boot key management"
     ++ lib.optional (!(bootHasNofail && fallbackHasNofail))
     "nova: both /boot and /boot-fallback must include nofail"
-    ++ lib.optional (!(lib.hasInfix "mountpoint -q" espGuardText) || degradedEspGuard != "")
-    "nova: normal preSwitchChecks must guard mirrored ESP mounts and degraded specialisation must clear it"
+    ++ lib.optional (!(lib.hasInfix "mountpoint -q" espGuardText) || !(lib.hasInfix "findmnt" espGuardText) || degradedEspGuard != espGuardText)
+    "nova: preSwitchChecks.mirroredEspMounted must verify distinct ESP mounts and stay active in degraded specialisation"
+    ++ lib.optional (!(lib.hasPrefix "/nix/store/" vmDrvPath))
+    "nova: virtualisation.vmVariant must evaluate cleanly"
     ++ lib.optional (!(lib.elem "thunderbolt" cfg.boot.initrd.availableKernelModules && lib.elem "nvme" cfg.boot.initrd.availableKernelModules))
     "nova: initrd availableKernelModules must include nvme and thunderbolt"
     ++ lib.optional (hasHmProfile && novaHome.dotfiles.profile.hostFcitx && (!cfg.i18n.inputMethod.enable || cfg.i18n.inputMethod.type != "fcitx5" || !cfg.i18n.inputMethod.fcitx5.waylandFrontend || !hasFcitxRime || !hasChineseAddons))
@@ -99,8 +102,8 @@
     "nova: ${hmProfileKey} links mozillavpn.json, so NixOS must install mozillavpn"
     ++ lib.optional (hasHmProfile && hasPkg "bazecor" novaHome.home.packages && !(hasPkg "bazecor" cfg.services.udev.packages))
     "nova: ${hmProfileKey} installs bazecor, so NixOS must include bazecor udev rules for Dygma Defy access"
-    ++ lib.optional (!cfg.console.useXkbConfig || !cfg.console.earlySetup)
-    "nova: console.useXkbConfig and console.earlySetup must be enabled for Colemak initrd unlock"
+    ++ lib.optional (cfg.services.xserver.xkb.layout != "us" || cfg.services.xserver.xkb.variant != "colemak" || !cfg.console.useXkbConfig || !cfg.console.earlySetup)
+    "nova: us(colemak) xkb layout, console.useXkbConfig, and console.earlySetup must be enabled for Colemak initrd unlock"
     ++ lib.optional (!cfg.services.displayManager.plasma-login-manager.enable || cfg.services.displayManager.sddm.enable)
     "nova: display manager must use plasma-login-manager (not sddm)"
     ++ lib.optional (cfg.security.pam.services.login.fprintAuth || !cfg.security.pam.services."kde-fingerprint".fprintAuth || !cfg.security.pam.services.sudo.fprintAuth || !cfg.security.pam.services."polkit-1".fprintAuth)
@@ -151,7 +154,95 @@ in {
     script =
       if problems == []
       then ''
-        echo 'nixos-nova contracts hold (nova, nova-installer)'
+                # Behavioral check on each preSwitchCheck independently so neither guard
+                # can mask a regression in the other, plus stubbed ESP mount fixtures
+                # exercising valid distinct mounts, duplicate sources, wrong fstype, and
+                # wrong block-device identity.
+                esp_guard_script=${pkgs.writeShellScript "esp-guard-prod" espGuardText}
+                keys_guard_script=${pkgs.writeShellScript "keys-guard-prod" keysGuardText}
+                for guard in "$esp_guard_script" "$keys_guard_script"; do
+                  "$guard" /nix/store/dummy test
+                  "$guard" /nix/store/dummy dry-activate
+                done
+                for action in switch boot check "" unknown; do
+                  if err="$("$esp_guard_script" /nix/store/dummy "$action" 2>&1)"; then
+                    echo "mirroredEspMounted unexpectedly passed for action '$action'" >&2
+                    exit 1
+                  fi
+                  printf '%s\n' "$err" | grep -q 'Refusing bootloader update:'
+                  if err="$("$keys_guard_script" /nix/store/dummy "$action" 2>&1)"; then
+                    echo "lanzabooteKeysPresent unexpectedly passed for action '$action'" >&2
+                    exit 1
+                  fi
+                  printf '%s\n' "$err" | grep -q 'Refusing Lanzaboote switch:'
+                done
+
+                # Stubbed mirroredEspMounted fixture using the exact esp-guard.nix logic.
+                stub_dir="$TMPDIR/esp-stubs"
+                mkdir -p "$stub_dir/bin" "$stub_dir/dev"
+                touch "$stub_dir/dev/nvme0n1p1" "$stub_dir/dev/nvme1n1p1" "$stub_dir/dev/sda1"
+                ln -s "$stub_dir/dev/nvme0n1p1" "$stub_dir/dev/ESP0"
+                ln -s "$stub_dir/dev/nvme1n1p1" "$stub_dir/dev/ESP1"
+                cat > "$stub_dir/bin/mountpoint" <<'EOF'
+        #!/bin/sh
+        [ "$1" = "-q" ] && [ -n "$2" ]
+        EOF
+                cat > "$stub_dir/bin/findmnt" <<'EOF'
+        #!/bin/sh
+        field="$2"
+        mnt="$4"
+        case "$field:$mnt" in
+          FSTYPE:/boot) printf '%s\n' "$STUB_BOOT_FS" ;;
+          FSTYPE:/boot-fallback) printf '%s\n' "$STUB_FB_FS" ;;
+          SOURCE:/boot) printf '%s\n' "$STUB_BOOT_SRC" ;;
+          SOURCE:/boot-fallback) printf '%s\n' "$STUB_FB_SRC" ;;
+        esac
+        EOF
+                chmod +x "$stub_dir/bin/mountpoint" "$stub_dir/bin/findmnt"
+                stub_esp_guard=${pkgs.writeShellScript "esp-guard-stubbed" (import ./lib/esp-guard.nix {
+          inherit lib;
+          mountpointBin = "@STUB_DIR@/bin/mountpoint";
+          findmntBin = "@STUB_DIR@/bin/findmnt";
+          readlinkBin = "${pkgs.coreutils}/bin/readlink";
+          espSpecs = [
+            {
+              mount = "/boot";
+              device = "@STUB_DIR@/dev/ESP0";
+            }
+            {
+              mount = "/boot-fallback";
+              device = "@STUB_DIR@/dev/ESP1";
+            }
+          ];
+        })}
+                stub_esp_guard_live="$TMPDIR/esp-guard-live.sh"
+                sed "s|@STUB_DIR@|$stub_dir|g" "$stub_esp_guard" > "$stub_esp_guard_live"
+                chmod +x "$stub_esp_guard_live"
+
+                # 1. Valid distinct vfat ESPs matching configured by-label devices -> exit 0
+                STUB_BOOT_FS=vfat STUB_FB_FS=vfat STUB_BOOT_SRC="$stub_dir/dev/nvme0n1p1" STUB_FB_SRC="$stub_dir/dev/nvme1n1p1" \
+                  "$stub_esp_guard_live" /nix/store/dummy switch
+                # 2. Duplicate ESP source (even via symlink pointing at same block dev) -> exit 1
+                ln -sf "$stub_dir/dev/nvme0n1p1" "$stub_dir/dev/ESP1"
+                if STUB_BOOT_FS=vfat STUB_FB_FS=vfat STUB_BOOT_SRC="$stub_dir/dev/nvme0n1p1" STUB_FB_SRC="$stub_dir/dev/nvme0n1p1" \
+                  "$stub_esp_guard_live" /nix/store/dummy switch 2>/dev/null; then
+                  echo "esp-guard unexpectedly passed on duplicate mount source" >&2
+                  exit 1
+                fi
+                ln -sf "$stub_dir/dev/nvme1n1p1" "$stub_dir/dev/ESP1"
+                # 3. Unrelated block device mounted at /boot-fallback -> exit 1
+                if STUB_BOOT_FS=vfat STUB_FB_FS=vfat STUB_BOOT_SRC="$stub_dir/dev/nvme0n1p1" STUB_FB_SRC="$stub_dir/dev/sda1" \
+                  "$stub_esp_guard_live" /nix/store/dummy switch 2>/dev/null; then
+                  echo "esp-guard unexpectedly passed on wrong block device at /boot-fallback" >&2
+                  exit 1
+                fi
+                # 4. Non-vfat filesystem at /boot-fallback -> exit 1
+                if STUB_BOOT_FS=vfat STUB_FB_FS=ext4 STUB_BOOT_SRC="$stub_dir/dev/nvme0n1p1" STUB_FB_SRC="$stub_dir/dev/nvme1n1p1" \
+                  "$stub_esp_guard_live" /nix/store/dummy switch 2>/dev/null; then
+                  echo "esp-guard unexpectedly passed on non-vfat filesystem at /boot-fallback" >&2
+                  exit 1
+                fi
+                echo 'nixos-nova contracts hold (nova, nova-installer)'
       ''
 
       else ''

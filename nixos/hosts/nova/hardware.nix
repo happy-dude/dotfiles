@@ -61,31 +61,39 @@ in {
     fsType = "bcachefs";
   };
 
-  # Refuse bootloader updates during normal `switch`/`boot` when either `nofail`
-  # ESP is unmounted so `lzbt` cannot silently write into `/` and leave a stale
-  # fallback ESP, or when Secure Boot signing keys have not been created yet.
-  # The `degraded` specialisation clears `mirroredEspMounted` so single-disk
-  # recovery can still run if needed.
+  # Fail closed on every action that writes the bootloader (skipping only
+  # `test` and `dry-activate`): refuse updates unless every configured `nofail`
+  # ESP is mounted from a distinct block device and Secure Boot signing keys
+  # exist under `pkiBundle`. Kept active in `specialisation.degraded` too,
+  # because single-disk replacement mounts the replacement ESP before `boot`
+  # while `nixos-rebuild test` remains available without touching ESPs.
   system.preSwitchChecks = {
-    mirroredEspMounted = ''
-      case "''${2-}" in
-        switch|boot)
-          for esp in ${lib.escapeShellArgs espMountPoints}; do
-            if ! ${pkgs.util-linux}/bin/mountpoint -q "$esp"; then
-              echo "Refusing bootloader update: $esp is not mounted (nofail ESP missing)." >&2
-              exit 1
-            fi
-          done
-          ;;
-      esac
-    '';
+    # Guard only ESPs present in `config.fileSystems` so `virtualisation.vmVariant`
+    # (which replaces real block-device mounts inside its `specialisation.degraded`
+    # too) still evaluates cleanly while bare-metal `nova` enforces all ESPs.
+    mirroredEspMounted = let
+      activeEspSpecs = map (esp: {
+        mount = esp;
+        device = config.fileSystems.${esp}.device;
+      }) (builtins.filter (esp: builtins.hasAttr esp config.fileSystems) espMountPoints);
+    in
+      lib.mkIf (activeEspSpecs != []) (import ../../lib/esp-guard.nix {
+        inherit lib;
+        mountpointBin = "${pkgs.util-linux}/bin/mountpoint";
+        findmntBin = "${pkgs.util-linux}/bin/findmnt";
+        readlinkBin = "${pkgs.coreutils}/bin/readlink";
+        espSpecs = activeEspSpecs;
+      });
 
     lanzabooteKeysPresent = lib.mkIf config.boot.lanzaboote.enable ''
       case "''${2-}" in
-        switch|boot)
+        test|dry-activate) ;;
+        *)
           if [ ! -f ${lib.escapeShellArg config.boot.lanzaboote.privateKeyFile} ] || [ ! -f ${lib.escapeShellArg config.boot.lanzaboote.publicKeyFile} ]; then
             echo "Refusing Lanzaboote switch: missing Secure Boot signing keys under ${config.boot.lanzaboote.pkiBundle}." >&2
-            echo "Restore your enrolled keys there, or create new ones first: sudo nix run --no-update-lock-file ~/dotfiles#nixosConfigurations.nova.pkgs.sbctl -- create-keys" >&2
+            echo "On an already-enrolled host, restore your backed-up enrolled keys there." >&2
+            echo "For initial setup only (or before re-enrolling via BIOS Setup Mode): sudo nix run --no-update-lock-file ~/dotfiles#nixosConfigurations.nova.pkgs.sbctl -- create-keys" >&2
+            echo "Warning: with Secure Boot enforced, fresh unenrolled keys sign UKIs that firmware rejects until re-enrolled." >&2
             exit 1
           fi
           ;;
@@ -97,7 +105,6 @@ in {
   # Provide a boot-menu specialisation for single-disk recovery.
   specialisation.degraded.configuration = {
     fileSystems."/".options = lib.mkAfter ["degraded=very"];
-    system.preSwitchChecks.mirroredEspMounted = lib.mkForce "";
   };
 
   # `nofail` stops systemd from stalling when one drive dies. Mounting by FAT
