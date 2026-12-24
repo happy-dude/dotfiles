@@ -462,7 +462,7 @@ the user's and yours.
   persist across reboot, useful for a risky change); on non-NixOS Linux with
   just Home Manager, `home-manager switch --flake .` is the equivalent for
   user-level config. Check which host you are on (see "This machine's dotfiles"
-  below): `nixos-rebuild` applies only on `nova`, not on Kinoite or Ubuntu.
+  below): `nixos-rebuild` applies only on NixOS (`nova`), not on Ubuntu.
   Kernel-specific: NixOS picks the kernel via `boot.kernelPackages` (e.g.
   `pkgs.linuxPackages_latest`, `linuxPackages_hardened`, a version-pinned
   `linuxPackages_6_9`); out-of-tree modules go through
@@ -725,12 +725,11 @@ rather than guessing conventions. It holds the standing rules and names the
 document under `~/dotfiles/docs/` that describes each part of the real
 structure; both are kept current.
 
-- **Hosts:** three Home Manager profiles (`schan` on Fedora Kinoite,
-  `schan@nova` on NixOS, and `stachan` on work Ubuntu) plus the NixOS host
-  `nixosConfigurations.nova` under `nixos/`. Home Manager's `--flake .` resolves
-  `<user>@<short-host>` before `<user>`, and `nixos-rebuild` applies only on
-  `nova`. Treat host differences as declared facts under
-  `config.dotfiles.profile` rather than tests against the username.
+- **Hosts:** two Home Manager profiles (`schan` on NixOS `nova`, and `stachan`
+  on work Ubuntu) plus the NixOS host `nixosConfigurations.nova` under `nixos/`.
+  Home Manager's `--flake .` resolves `<user>@<short-host>` before `<user>`, and
+  `nixos-rebuild` applies only on `nova`. Treat host differences as declared
+  facts under `config.dotfiles.profile` rather than tests against the username.
 - **Layout:** `flake.nix` is composition only. Each application owns a directory
   with a `default.nix`, its native configuration files beside it, and an
   optional `check.nix`. `lib/` holds what modules share; `scripts/` holds the

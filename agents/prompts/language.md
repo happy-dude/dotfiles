@@ -565,10 +565,10 @@ and `~/dotfiles/AGENTS.md`, with the `docs/` documents it lists, describes the
 repository they belong to. Read them rather than trusting any list reproduced in
 this prompt: the list here is a cache and the configuration is the fact.
 
-- **Hosts:** three Home Manager profiles (`schan` on Fedora Kinoite,
-  `schan@nova` on NixOS, and `stachan` on work Ubuntu) plus
-  `nixosConfigurations.nova` under `nixos/`. Home Manager's `--flake .` resolves
-  `<user>@<short-host>` before `<user>`; `nixos-rebuild` applies only on `nova`.
+- **Hosts:** two Home Manager profiles (`schan` on NixOS `nova`, and `stachan`
+  on work Ubuntu) plus `nixosConfigurations.nova` under `nixos/`. Home Manager's
+  `--flake .` resolves `<user>@<short-host>` before `<user>`; `nixos-rebuild`
+  applies only on `nova`.
 - **If a check calls for a tool that isn't installed:** confirm it really is
   absent by grepping `~/dotfiles/home.nix`, since the package list is long. Then
   say what the tool would settle and what you can conclude without it, rather
