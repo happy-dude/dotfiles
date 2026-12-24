@@ -27,6 +27,7 @@
     installed = map lib.getName home.config.home.packages;
     missing = lib.filter (app: !(lib.elem app installed)) expectedApps;
     leaked = lib.filter (app: lib.elem app installed) expectedApps;
+    hasMimePreflight = builtins.hasAttr "checkNativeDesktopMimeHandlers" home.config.home.activation;
     hasMimeHook = builtins.hasAttr "registerNativeDesktopMimeDefaults" home.config.home.activation;
     nativeHostManifests = [
       ".mozilla/native-messaging-hosts/org.kde.plasma.browser_integration.json"
@@ -39,18 +40,22 @@
     then
       map (app: "${name}: missing native desktop app ${app}") missing
       ++ map (f: "${name}: missing native messaging manifest ${f}") missingManifests
+      ++ lib.optional (!hasMimePreflight) "${name}: missing checkNativeDesktopMimeHandlers preflight hook"
       ++ lib.optional (!hasMimeHook) "${name}: missing registerNativeDesktopMimeDefaults activation hook"
     else
       map (app: "${name}: native desktop app ${app} leaked onto non-native profile") leaked
       ++ map (f: "${name}: native messaging manifest ${f} leaked onto non-native profile") leakedManifests
+      ++ lib.optional hasMimePreflight "${name}: checkNativeDesktopMimeHandlers leaked onto non-native profile"
       ++ lib.optional hasMimeHook "${name}: registerNativeDesktopMimeDefaults leaked onto non-native profile";
   problems = lib.concatLists (lib.mapAttrsToList problemsFor homes);
   nativeHomes = lib.filterAttrs (_: home: home.config.dotfiles.profile.isNixOS) homes;
-  # Test MIME activation and Zoom's Wayland prep script without realizing
-  # multi-gigabyte GUI closures (`vlc`, `firefox-nightly`, `zoom-us`, etc.)
-  # during `nix flake check` (Zoom's own `postBuild` asserts `Exec=zoom %U`
-  # whenever `zoomWayland` builds; non-Zoom `.desktop` filenames are verified
-  # on host activation rather than here to keep CI closures small).
+  # Test MIME activation (including its `.desktop` existence guard) and Zoom's
+  # Wayland prep script without realizing multi-gigabyte GUI closures (`vlc`,
+  # `firefox-nightly`, `zoom-us`, etc.) during `nix flake check`. Zoom's own
+  # `postBuild` asserts `Exec=zoom %U` whenever `zoomWayland` builds, and
+  # `registerNativeDesktopMimeDefaults` verifies every declared `.desktop` ID
+  # against `$newGenPath/home-path/share/applications` (or `/run/current-system`)
+  # on live activation.
   mimeTestFor = name: home: ''
     zoom_prep=${lib.escapeShellArg
       (lib.findFirst
@@ -92,6 +97,51 @@
     WAYLAND_DISPLAY=wayland-0 XDG_CONFIG_HOME="$zoom_cfg_root/readonly" "$zoom_prep"
     grep -qx 'xwayland=true' "$zoom_cfg_root/readonly/zoomus.conf"
     chmod 644 "$zoom_cfg_root/readonly/zoomus.conf"
+    # 8. Existing [General] without xwayland inserts xwayland=false under
+    #    [General] without altering a same-named key in another section.
+    mkdir -p "$zoom_cfg_root/insert"
+    printf '[General]\nfoo=bar\n\n[Other]\nxwayland=true\n' > "$zoom_cfg_root/insert/zoomus.conf"
+    WAYLAND_DISPLAY=wayland-0 XDG_CONFIG_HOME="$zoom_cfg_root/insert" "$zoom_prep"
+    test "$(kreadconfig6 --file "$zoom_cfg_root/insert/zoomus.conf" --group General --key xwayland)" = "false"
+    test "$(kreadconfig6 --file "$zoom_cfg_root/insert/zoomus.conf" --group General --key foo)" = "bar"
+    test "$(kreadconfig6 --file "$zoom_cfg_root/insert/zoomus.conf" --group Other --key xwayland)" = "true"
+    # 9. Existing config without [General] appends [General] with xwayland=false.
+    mkdir -p "$zoom_cfg_root/nogen"
+    printf '[Other]\nkeep=1\n' > "$zoom_cfg_root/nogen/zoomus.conf"
+    WAYLAND_DISPLAY=wayland-0 XDG_CONFIG_HOME="$zoom_cfg_root/nogen" "$zoom_prep"
+    test "$(kreadconfig6 --file "$zoom_cfg_root/nogen/zoomus.conf" --group General --key xwayland)" = "false"
+    test "$(kreadconfig6 --file "$zoom_cfg_root/nogen/zoomus.conf" --group Other --key keep)" = "1"
+    # 10. Indented [Other] header ends [General], and duplicate xwayland= lines
+    #     in [General] collapse to one without touching [Other].
+    mkdir -p "$zoom_cfg_root/indented-dup"
+    printf '[General]\nxwayland=true\nxwayland=true\n  [Other]\nxwayland=true\n' > "$zoom_cfg_root/indented-dup/zoomus.conf"
+    WAYLAND_DISPLAY=wayland-0 XDG_CONFIG_HOME="$zoom_cfg_root/indented-dup" "$zoom_prep"
+    test "$(grep -c '^xwayland=false$' "$zoom_cfg_root/indented-dup/zoomus.conf")" = "1"
+    test "$(kreadconfig6 --file "$zoom_cfg_root/indented-dup/zoomus.conf" --group General --key xwayland)" = "false"
+    test "$(kreadconfig6 --file "$zoom_cfg_root/indented-dup/zoomus.conf" --group Other --key xwayland)" = "true"
+    # 11. Preflight fails closed before link changes when any single declared
+    #     .desktop handler is missing (including on dry-run), leaving
+    #     mimeapps.list untouched, and passes once all handlers exist.
+    (
+      export HOME="$TMPDIR/home-${name}-desktop-guard"
+      export XDG_CONFIG_HOME="$HOME/.config"
+      export XDG_DATA_HOME="$HOME/.local/share"
+      export DRY_RUN_CMD="echo"
+      export newGenPath="$TMPDIR/fake-gen-${name}"
+      mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME/applications" "$newGenPath/home-path/share/applications"
+      printf '[Default Applications]\nx-scheme-handler/https=keep.desktop\n' > "$XDG_CONFIG_HOME/mimeapps.list"
+      for d in firefox-nightly.desktop thunderbird.desktop org.kde.okular.desktop \
+               com.interversehq.qView.desktop vlc.desktop org.neovim.nvim.desktop; do
+        : > "$newGenPath/home-path/share/applications/$d"
+      done
+      if ( ${home.config.home.activation.checkNativeDesktopMimeHandlers.data} ) 2>/dev/null; then
+        echo "checkNativeDesktopMimeHandlers passed with missing final .desktop file" >&2
+        exit 1
+      fi
+      grep -qx 'x-scheme-handler/https=keep.desktop' "$XDG_CONFIG_HOME/mimeapps.list"
+      : > "$newGenPath/home-path/share/applications/com.mitchellh.ghostty.desktop"
+      ${home.config.home.activation.checkNativeDesktopMimeHandlers.data}
+    )
     # Stub kbuildsycoca6 so the Plasma 6 xdg-mime branch runs offline cleanly.
     mkdir -p "$TMPDIR/kde-bin"
     printf '#!/bin/sh\nexit 0\n' >"$TMPDIR/kde-bin/kbuildsycoca6"
