@@ -9,6 +9,7 @@
   expectedApps = [
     "audacity"
     "bazecor"
+    "bitwarden-cli"
     "firefox"
     "firefox-nightly-bin"
     "libreoffice"
@@ -29,12 +30,27 @@
     leaked = lib.filter (app: lib.elem app installed) expectedApps;
     hasMimePreflight = builtins.hasAttr "checkNativeDesktopMimeHandlers" home.config.home.activation;
     hasMimeHook = builtins.hasAttr "registerNativeDesktopMimeDefaults" home.config.home.activation;
+    chromiumCfg = home.config.programs.chromium;
+    chromiumDir = "${home.config.xdg.configHome}/chromium";
+    cwsExtFile = "${chromiumDir}/External Extensions/ocaahdebbfolfmndjeplogmgcagdmblk.json";
+    homeFiles = home.config.home.file;
+    cwsJson =
+      if builtins.hasAttr cwsExtFile homeFiles
+      then builtins.fromJSON (builtins.unsafeDiscardStringContext (homeFiles.${cwsExtFile}.text or "{}"))
+      else {};
+    hasValidCwsExt =
+      builtins.hasAttr cwsExtFile homeFiles
+      && (cwsJson.external_version or null) == "1.5.5.4"
+      && lib.hasSuffix "Chromium.Web.Store.crx" (cwsJson.external_crx or "");
+    hasEnUsDict = lib.any (f: lib.hasPrefix "${chromiumDir}/Dictionaries/en-US" f) (builtins.attrNames homeFiles);
+    hasChromiumNmhFile = lib.any (f: f == "${chromiumDir}/NativeMessagingHosts" || lib.hasPrefix "${chromiumDir}/NativeMessagingHosts/" f) (builtins.attrNames homeFiles);
+    hasCrxPromptArg = lib.elem "--extension-mime-request-handling=always-prompt-for-install" chromiumCfg.commandLineArgs;
     nativeHostManifests = [
       ".mozilla/native-messaging-hosts/org.kde.plasma.browser_integration.json"
       ".mozilla/native-messaging-hosts/mozillavpn.json"
     ];
-    missingManifests = lib.filter (f: !(builtins.hasAttr f home.config.home.file)) nativeHostManifests;
-    leakedManifests = lib.filter (f: builtins.hasAttr f home.config.home.file) nativeHostManifests;
+    missingManifests = lib.filter (f: !(builtins.hasAttr f homeFiles)) nativeHostManifests;
+    leakedManifests = lib.filter (f: builtins.hasAttr f homeFiles) nativeHostManifests;
   in
     if wantNative
     then
@@ -42,11 +58,18 @@
       ++ map (f: "${name}: missing native messaging manifest ${f}") missingManifests
       ++ lib.optional (!hasMimePreflight) "${name}: missing checkNativeDesktopMimeHandlers preflight hook"
       ++ lib.optional (!hasMimeHook) "${name}: missing registerNativeDesktopMimeDefaults activation hook"
+      ++ lib.optional (!chromiumCfg.enable) "${name}: programs.chromium must be enabled"
+      ++ lib.optional (chromiumCfg.package == null || lib.getName chromiumCfg.package != "ungoogled-chromium") "${name}: programs.chromium.package must be ungoogled-chromium"
+      ++ lib.optional (lib.length chromiumCfg.extensions != 1 || !hasValidCwsExt) "${name}: programs.chromium must pin only chromium-web-store v1.5.5.4 via external_crx"
+      ++ lib.optional (!hasEnUsDict) "${name}: programs.chromium must install the en_US hunspell dictionary"
+      ++ lib.optional (!hasCrxPromptArg) "${name}: programs.chromium must pass --extension-mime-request-handling=always-prompt-for-install"
+      ++ lib.optional (chromiumCfg.nativeMessagingHosts != [] || hasChromiumNmhFile) "${name}: Home Manager must leave ~/.config/chromium/NativeMessagingHosts unmanaged (NixOS owns Plasma integration; Bitwarden Desktop writes its own manifest)"
     else
       map (app: "${name}: native desktop app ${app} leaked onto non-native profile") leaked
       ++ map (f: "${name}: native messaging manifest ${f} leaked onto non-native profile") leakedManifests
       ++ lib.optional hasMimePreflight "${name}: checkNativeDesktopMimeHandlers leaked onto non-native profile"
-      ++ lib.optional hasMimeHook "${name}: registerNativeDesktopMimeDefaults leaked onto non-native profile";
+      ++ lib.optional hasMimeHook "${name}: registerNativeDesktopMimeDefaults leaked onto non-native profile"
+      ++ lib.optional (chromiumCfg.enable || hasValidCwsExt) "${name}: programs.chromium leaked onto non-native profile";
   problems = lib.concatLists (lib.mapAttrsToList problemsFor homes);
   nativeHomes = lib.filterAttrs (_: home: home.config.dotfiles.profile.isNixOS) homes;
   # Test MIME activation (including its `.desktop` existence guard) and Zoom's

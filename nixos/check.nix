@@ -71,6 +71,20 @@
     )
     siteSearches;
   managedRecOverlap = builtins.attrNames (builtins.intersectAttrs chromiumOpts chromiumRec);
+  spellcheckLangs = chromiumOpts.SpellcheckLanguage or [];
+  hmChromiumDir =
+    if hasHmProfile
+    then "${novaHome.xdg.configHome}/chromium"
+    else "";
+  missingSpellcheckDicts =
+    if hasHmProfile
+    then
+      lib.filter (
+        lang:
+          !(lib.any (f: lib.hasPrefix "${hmChromiumDir}/Dictionaries/${lang}" f) (builtins.attrNames novaHome.home.file))
+      )
+      spellcheckLangs
+    else [];
   problems =
     lib.optional (lib.attrNames nixosConfigurations != ["nova" "nova-installer"])
     "nixosConfigurations changed (${lib.concatStringsSep ", " (lib.attrNames nixosConfigurations)}) — update nixos/check.nix"
@@ -156,6 +170,8 @@
     "nova: omit DefaultDownloadDirectory (Linux policy parser does not expand \${user_home})"
     ++ lib.optional (siteSearches == [] || lib.length siteShortcutsLower != lib.length (lib.unique siteShortcutsLower) || badSiteSearch != [])
     "nova: programs.chromium SiteSearchSettings entries must be non-empty, case-insensitively unique, HTTPS, allow_user_override = true, contain {searchTerms}, and avoid colliding with default keyword ${defaultSearchKwLower}"
+    ++ lib.optional (missingSpellcheckDicts != [])
+    "nova: Chromium managed SpellcheckLanguage [${lib.concatStringsSep ", " missingSpellcheckDicts}] lacks a matching Home Manager dictionary on ${hmProfileKey}"
     ++ lib.optional (!(hasPkg "bitwarden-desktop" cfg.environment.systemPackages))
     "nova: environment.systemPackages must include bitwarden-desktop for polkit biometric unlock registration"
     ++ lib.optional (hasHmProfile && novaHome.dotfiles.profile.hasSolaar && !cfg.hardware.logitech.wireless.enable)

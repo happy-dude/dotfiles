@@ -216,17 +216,21 @@
       ${lib.escapeShellArgs entry.types}
   '';
 in {
+  imports = [
+    ./chromium.nix
+  ];
+
   home.packages = lib.optionals useNativeApps (
     (with pkgs; [
       audacity
       bazecor
+      bitwarden-cli
       firefox
       libreoffice-qt
       oscar
       qview
       signal-desktop
       thunderbird
-      ungoogled-chromium
       transmission_4-qt
       vlc
     ])
