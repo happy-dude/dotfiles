@@ -362,7 +362,12 @@ still disabled) before opening the ThinkPad.
      - `com.valvesoftware.Steam/.local/share/Steam/` -> `~/.local/share/Steam/`
        and `com.valvesoftware.Steam/.steam/` -> `~/.steam/`
      - `io.github.ungoogled_software.ungoogled_chromium/config/chromium/` ->
-       `~/.config/chromium/`
+       stage outside `~/.config/chromium/` (for example
+       `~/Downloads/flatpak-chromium-bak/`) rather than copying over the live
+       directory: Home Manager manages `Dictionaries/` and
+       `External Extensions/` under `~/.config/chromium/`, and Ungoogled
+       Chromium on `nova` stays a clean compatibility fallback profile without
+       migrated content-blocking extensions (import only bookmarks if needed)
      - `com.transmissionbt.Transmission/config/transmission/` ->
        `~/.config/transmission/`
      - `org.libreoffice.LibreOffice/config/libreoffice/` ->

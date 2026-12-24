@@ -114,25 +114,36 @@ and installs StyLua's config under `~/.config/stylua`.
   text bindings and SSH terminfo and environment setup stay in Ghostty.
 
 - **`desktop-apps/`** owns native user-space desktop apps on NixOS profiles
-  (`isNixOS`, i.e. `schan`), including `audacity`, `bazecor`, `firefox`,
-  `firefox-nightly-bin`, `libreoffice-qt`, `oscar`, `qview`, `signal-desktop`,
-  `thunderbird`, `transmission_4-qt`, `ungoogled-chromium`, `vlc`, and a
+  (`isNixOS`, i.e. `schan`), including `audacity`, `bazecor`, `bitwarden-cli`,
+  `firefox`, `firefox-nightly-bin`, `libreoffice-qt`, `oscar`, `qview`,
+  `signal-desktop`, `thunderbird`, `transmission_4-qt`, `vlc`, a
   Wayland/Fcitx-wrapped `zoom` (`zoom-us`, whose launcher prepares
-  `~/.config/zoomus.conf` with `xwayland=false` unless `ZOOM_XWAYLAND=1`). It
-  also links `~/.mozilla/native-messaging-hosts/` to NixOS-owned manifests under
-  `/run/current-system/sw/lib/mozilla/` so standalone Firefox builds find Plasma
-  Browser Integration and Mozilla VPN. Its `registerNativeDesktopMimeDefaults`
-  activation hook sets default handlers via `xdg-mime` so
-  `~/.config/mimeapps.list` stays a writable regular file shared with KDE System
-  Settings and `emacs/default.nix`'s `registerOrgProtocol`; declared MIME types
-  are reasserted on every switch.
+  `~/.config/zoomus.conf` with `xwayland=false` unless `ZOOM_XWAYLAND=1`), and
+  `desktop-apps/chromium.nix` (`programs.chromium` with `ungoogled-chromium`,
+  the `en_US` dictionary,
+  `--extension-mime-request-handling=always-prompt-for-install`, and a pinned
+  immutable GitHub release `.crx` for `chromium-web-store`, leaving
+  `~/.config/chromium/NativeMessagingHosts/` unmanaged because NixOS already
+  registers Plasma integration under `/etc/chromium/native-messaging-hosts/` and
+  Bitwarden Desktop writes its own `com.8bit.bitwarden.json` there at runtime).
+  It also links `~/.mozilla/native-messaging-hosts/` to NixOS-owned manifests
+  under `/run/current-system/sw/lib/mozilla/` so standalone Firefox builds find
+  Plasma Browser Integration and Mozilla VPN. Its
+  `checkNativeDesktopMimeHandlers` preflight verifies every declared `.desktop`
+  handler before `checkLinkTargets`, and `registerNativeDesktopMimeDefaults`
+  sets default handlers via `xdg-mime` so `~/.config/mimeapps.list` stays a
+  writable regular file shared with KDE System Settings and
+  `emacs/default.nix`'s `registerOrgProtocol`; declared MIME types are
+  reasserted on every switch.
 - **`nixos/`** owns NixOS 26.11 host configurations (`nixos/hosts/nova/` for the
   host and `nova-installer` live ISO) and shared system modules under
-  `nixos/modules/` (`fedora-defaults.nix`, `desktop-plasma.nix`,
-  `apps-system.nix`), pinned separately via `nixpkgs-nixos`, plus dual-ESP
-  Lanzaboote Secure Boot (with machine-local signing keys in `/var/lib/sbctl`).
-  `lib/host-guard.nix` and `lib/profile.nix` enforce `isNixOS` against
-  `/etc/NIXOS` before link changes.
+  `nixos/modules/` (`fedora-defaults.nix`, `desktop-plasma.nix`, `chromium.nix`
+  for managed Kagi/site-search/privacy/AI policies and user-overridable
+  recommended UI/HTTPS-only defaults, and `apps-system.nix` which also installs
+  `bitwarden-desktop` for polkit biometric unlock), pinned separately via
+  `nixpkgs-nixos`, plus dual-ESP Lanzaboote Secure Boot (with machine-local
+  signing keys in `/var/lib/sbctl`). `lib/host-guard.nix` and `lib/profile.nix`
+  enforce `isNixOS` against `/etc/NIXOS` before link changes.
 - **`zed/`** is a Home Manager module that installs `pkgs.zed-editor`
   (`zeditor`) on every profile — wrapped with `config.lib.nixGL.wrap` and a
   Zed-local `nixVulkanIntel` launcher on generic Linux (leaving global `nixGL`
