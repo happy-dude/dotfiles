@@ -195,12 +195,18 @@ the document that covers it:
     patch does", not "I still think...") and name gaps impersonally ("CoreText
     was not checked"). Keep the first person for what the owner did, wrote, or
     offers to do, such as the assistance disclosure line.
-  - Use everyday verbs, natural contractions (`doesn't`, `couldn't`), short
-    sentences, and brief parenthetical caveats rather than stiff academic
-    openers, formal connectives, or corporate filler, and do not end by
-    restating what was just said. Avoid punchy slogans, dramatic antithesis, and
-    motivational filler; use plain descriptive headings, and keep session
-    iteration notes in chat. Reference examples of this voice live in
+  - Put statements in positive form — say what something is or does rather than
+    defining it by negation (keep real negative preconditions, limits, and
+    contrasts where a reader could plausibly believe or do the negated half).
+    Use everyday verbs, natural contractions (`doesn't`, `couldn't`), complete
+    ordinary sentences, and brief parenthetical caveats rather than stiff
+    academic openers, formal connectives, or filler, and omit recap endings.
+    Avoid LLM cadence tics: rhetorical `"It's X, not Y"` contrasts
+    (`"This isn't a bug. It's a design flaw."`), dramatic micro-prose
+    (`"He didn't answer. He didn't need to."`), choppy staccato fragment stacks
+    (`"Silently. Efficiently. Without leaving a trace."`), punchy slogans, and
+    motivational filler; use plain descriptive headings and keep session
+    iteration notes in chat. Reference examples live in
     [Owner voice examples](docs/software-design.md#owner-voice-examples).
 - For a bug report, lead with the symptom and impact, not a proposed diagnosis.
   State what was expected and what actually happened. Include the exact error,

@@ -383,9 +383,12 @@ meaning, register, and natural voice rather than adding a generic polish.
 - Use concrete nouns and verbs. Name the actor when that helps explain
   responsibility; use the passive when the actor is unknown or the result is the
   useful focus. Do not invent an actor merely to avoid a passive sentence.
-- Prefer direct statements and instructions. Keep precise negatives,
-  preconditions, and uncertainty when they affect meaning; clarity does not
-  justify turning a qualified observation into a stronger claim.
+- Put statements in positive form: say what something is or does rather than
+  defining it by negation (prefer _forgot_ over _did not remember_, _ignored_
+  over _did not pay attention to_). Keep precise negatives, preconditions,
+  safety limits, uncertainty, and contrasts where a reader could plausibly
+  believe or do the negated half; clarity does not justify turning a qualified
+  observation into a stronger claim.
 - Cut filler, repetition, and decorative wording, not needed detail. Familiar
   words usually work better than inflated ones; explain unfamiliar abbreviations
   instead of making the reader decode them. Keep technical terms when precision
@@ -400,9 +403,12 @@ meaning, register, and natural voice rather than adding a generic polish.
 - Keep living documents, plans, and comments focused on the final state and
   durable constraints rather than discarded attempts, removed-item changelogs,
   war stories, or meta-narration about how the document is organized; keep
-  session iteration history in conversation replies. Avoid punchy slogans,
-  dramatic antithesis, and motivational filler in favor of plain descriptive
-  headings.
+  session iteration history in conversation replies. Write complete, ordinary
+  sentences and plain descriptive headings; avoid rhetorical `"It's X, not Y"`
+  contrasts (`"This isn't a bug. It's a design flaw."`), dramatic micro-prose
+  (`"He didn't answer. He didn't need to."`), choppy staccato fragment stacks
+  (`"Silently. Efficiently. Without leaving a trace."`), punchy slogans, and
+  motivational filler.
 - Before committing to a schedule, budget, or scope, verify primary-source sizes
   and rates (such as page counts, durations, or quotas) against the available
   time or resource cap instead of estimating by item count.
