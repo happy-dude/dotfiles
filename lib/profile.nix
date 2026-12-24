@@ -46,13 +46,6 @@ in {
       '';
     };
 
-    hasFlatpak = mkOption {
-      type = types.bool;
-      description = ''
-        A user Flatpak installation exists that Home Manager may manage.
-      '';
-    };
-
     hasSolaar = mkOption {
       type = types.bool;
       description = "A Logitech receiver is attached and Solaar autostarts.";
@@ -85,7 +78,7 @@ in {
 
   config = {
     dotfiles.profile = {
-      inherit (profile) username desktop nixPackage hasRustup hasFlatpak hasSolaar hostFcitx managePlasmaPanels isNixOS;
+      inherit (profile) username desktop nixPackage hasRustup hasSolaar hostFcitx managePlasmaPanels isNixOS;
       hostProvidedNix = profile.nixPackage == null;
     };
 

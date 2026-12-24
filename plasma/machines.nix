@@ -1,5 +1,5 @@
-# Per-machine Plasma values, keyed by username (both `schan` profiles run on
-# the same ThinkPad P1 Gen 8): built-in input devices and Xwayland scale.
+# Per-machine Plasma values, keyed by username (`schan` runs on ThinkPad P1
+# Gen 8 `nova`): built-in input devices and Xwayland scale.
 # Devices that move between machines are in default.nix.
 #
 # KWin matches input devices by libinput name and vendor/product ID:

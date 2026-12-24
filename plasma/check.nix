@@ -6,38 +6,28 @@
 }: let
   mkCheck = import ../lib/mkCheck.nix {inherit pkgs;};
   profiles = lib.filterAttrs (_: home: home.config.dotfiles.profile.desktop == "plasma") homes;
-  flatpakPath = ".var/app/org.kde.okular/config/okularpartrc";
   check = name: home: let
     inherit (home) config;
     inherit (config.programs.plasma) configFile file overrideConfig;
-    hasOkular = lib.any (app: (app.appId or null) == "org.kde.okular") (config.services.flatpak.packages or []);
-    okularFiles = [".config/okularpartrc"] ++ lib.optional hasOkular flatpakPath;
-    files =
-      {
-        ".config/arkrc" = configFile.arkrc;
-        ".config/baloofilerc" = configFile.baloofilerc;
-        ".config/baloofileinformationrc" = configFile.baloofileinformationrc;
-        ".config/bluedevilglobalrc" = configFile.bluedevilglobalrc;
-        ".config/dolphinrc" = configFile.dolphinrc;
-        ".config/emaildefaults" = configFile.emaildefaults;
-        ".config/kcminputrc" = configFile.kcminputrc;
-        ".config/kdeglobals" = configFile.kdeglobals;
-        ".config/KDE/Sonnet.conf" = configFile."KDE/Sonnet.conf";
-        ".config/ksmserverrc" = configFile.ksmserverrc;
-        ".config/ktrashrc" = configFile.ktrashrc;
-        ".config/kwriterc" = configFile.kwriterc;
-        ".config/okularpartrc" = configFile.okularpartrc;
-        "Downloads/.directory" = file."Downloads/.directory";
-      }
-      // lib.optionalAttrs hasOkular {${flatpakPath} = file.${flatpakPath};};
+    files = {
+      ".config/arkrc" = configFile.arkrc;
+      ".config/baloofilerc" = configFile.baloofilerc;
+      ".config/baloofileinformationrc" = configFile.baloofileinformationrc;
+      ".config/bluedevilglobalrc" = configFile.bluedevilglobalrc;
+      ".config/dolphinrc" = configFile.dolphinrc;
+      ".config/emaildefaults" = configFile.emaildefaults;
+      ".config/kcminputrc" = configFile.kcminputrc;
+      ".config/kdeglobals" = configFile.kdeglobals;
+      ".config/KDE/Sonnet.conf" = configFile."KDE/Sonnet.conf";
+      ".config/ksmserverrc" = configFile.ksmserverrc;
+      ".config/ktrashrc" = configFile.ktrashrc;
+      ".config/kwriterc" = configFile.kwriterc;
+      ".config/okularpartrc" = configFile.okularpartrc;
+      "Downloads/.directory" = file."Downloads/.directory";
+    };
     # Independent per-profile expectations (do not mirror module conditionals).
     expectedByProfile = {
       schan = {
-        inputMethod = "/usr/share/applications/fcitx5-wayland-launcher.desktop";
-        emailClient = "org.mozilla.thunderbird.desktop";
-        expectPanels = false;
-      };
-      "schan@nova" = {
         inputMethod = "/run/current-system/sw/share/applications/fcitx5-wayland-launcher.desktop";
         emailClient = "thunderbird.desktop";
         expectPanels = true;
@@ -61,7 +51,6 @@
     inherit (import "${self.inputs.plasma-manager}/lib/writeconfig.nix" {inherit config pkgs;}) writeConfig;
   in
     assert !overrideConfig;
-    assert builtins.hasAttr flatpakPath file == hasOkular;
     assert configFile.kwinrc.Wayland.InputMethod.value == expected.inputMethod;
     assert (panels != []) == expected.expectPanels;
     assert (!expected.expectPanels) || (kickoffWidget.config.General.icon or null) == expected.kickoffIcon;
@@ -82,9 +71,7 @@
       [Libinput][1452][613][Apple Inc. Magic Trackpad]
       TapToClick=false
       EOF
-        for file in ${lib.escapeShellArgs okularFiles}; do
-          mkdir -p "$(dirname "$file")"
-          cat > "$file" <<'EOF'
+        cat > .config/okularpartrc <<'EOF'
       [PageView]
       MouseMode=Browse
       ShowScrollBars=false
@@ -92,7 +79,6 @@
       [Custom]
       OtherPreference=keep
       EOF
-        done
 
         ${writeConfig files overrideConfig []}
         input_key() {
@@ -126,38 +112,29 @@
         test "$(kreadconfig6 --file "$PWD/Downloads/.directory" --group Dolphin --key GroupRole)" = type
         test "$(kreadconfig6 --file "$PWD/Downloads/.directory" --group Dolphin --key SortRole)" = modificationtime
         test "$(kreadconfig6 --file "$PWD/Downloads/.directory" --group Dolphin --key SortOrder)" = 1
-        for file in ${lib.escapeShellArgs okularFiles}; do
-          okular_key() { kreadconfig6 --file "$PWD/$file" --group "$1" --key "$2"; }
-          test "$(okular_key 'Core Performance' MemoryLevel)" = Greedy
-          test "$(okular_key 'Core Performance' TextHinting)" = Enabled
-          test "$(okular_key 'Main View' ShowLeftPanel)" = false
-          test "$(okular_key PageView MouseMode)" = TextSelect
-          test "$(okular_key PageView ShowScrollBars)" = false
-          test "$(okular_key Custom OtherPreference)" = keep
-        done
+        okular_key() { kreadconfig6 --file "$PWD/.config/okularpartrc" --group "$1" --key "$2"; }
+        test "$(okular_key 'Core Performance' MemoryLevel)" = Greedy
+        test "$(okular_key 'Core Performance' TextHinting)" = Enabled
+        test "$(okular_key 'Main View' ShowLeftPanel)" = false
+        test "$(okular_key PageView MouseMode)" = TextSelect
+        test "$(okular_key PageView ShowScrollBars)" = false
+        test "$(okular_key Custom OtherPreference)" = keep
       )
     '';
   # Exercise both branches of panels.nix directly outside the per-profile loop.
   rawPanelWidgets = args: (builtins.head (import ./panels.nix ({inherit lib;} // args))).widgets;
-  rawPanelLaunchers = hasFlatpak:
+  rawPanelLaunchers =
     (lib.findFirst
       (w: w ? iconTasks)
       (throw "plasma/check.nix: panels.nix missing iconTasks widget")
-      (rawPanelWidgets {
-        inherit hasFlatpak;
-        isNixOS = false;
-      })).iconTasks.launchers;
+      (rawPanelWidgets {isNixOS = false;})).iconTasks.launchers;
   rawPanelKickoff = isNixOS:
     (lib.findFirst
       (w: w ? kickoff)
       (throw "plasma/check.nix: panels.nix missing kickoff widget")
-      (rawPanelWidgets {
-        inherit isNixOS;
-        hasFlatpak = false;
-      })).kickoff;
+      (rawPanelWidgets {inherit isNixOS;})).kickoff;
 in
-  assert lib.elem "applications:org.mozilla.thunderbird.desktop" (rawPanelLaunchers true);
-  assert lib.elem "applications:thunderbird.desktop" (rawPanelLaunchers false);
+  assert lib.elem "applications:thunderbird.desktop" rawPanelLaunchers;
   assert (rawPanelKickoff true).icon == "nix-snowflake";
   assert !((rawPanelKickoff false) ? icon); {
     plasma-writable-settings = mkCheck {

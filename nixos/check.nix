@@ -13,7 +13,7 @@
   nova = nixosConfigurations.nova;
   cfg = nova.config;
   installerCfg = nixosConfigurations.nova-installer.config;
-  hmProfileKey = "schan@${cfg.networking.hostName}";
+  hmProfileKey = "schan";
   hasHmProfile = builtins.hasAttr hmProfileKey homes;
   novaHome =
     if hasHmProfile

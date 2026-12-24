@@ -1,4 +1,4 @@
-# Native user-space desktop applications for NixOS profiles without Flatpak.
+# Native user-space desktop applications for NixOS profiles.
 # System-integrated apps (Steam, Mozilla VPN, Okular) live in NixOS modules.
 # Note: Qt apps here follow `nixpkgs-unstable` (matching 26.11's Qt 6.12.1 at
 # branch time; move any app to `nixos/modules/desktop-plasma.nix` if future
@@ -10,8 +10,8 @@
   pkgs,
   ...
 }: let
-  inherit (config.dotfiles.profile) hasFlatpak isNixOS;
-  useNativeApps = isNixOS && !hasFlatpak;
+  inherit (config.dotfiles.profile) isNixOS;
+  useNativeApps = isNixOS;
   system = pkgs.stdenv.hostPlatform.system;
   # Prepare ~/.config/zoomus.conf for native Wayland (or flip it back to
   # xwayland=true when ZOOM_XWAYLAND=1): seed on first launch, edit only

@@ -66,7 +66,7 @@ EOF
   # Sourcing update.sh must not clobber the caller's SCRIPT_DIR.
   test "$SCRIPT_DIR" = "$(dirname -- "$UPDATE_SCRIPT")"
 
-  test "$(resolve_flake_uri_from_dir '.#schan@nova' '/repo')" = '/repo#schan@nova'
+  test "$(resolve_flake_uri_from_dir '.#schan@desk' '/repo')" = '/repo#schan@desk'
   test "$(resolve_flake_uri_from_dir '.' '/repo')" = '/repo'
   test "$(resolve_flake_uri_from_dir '.?submodules=1#schan' '/repo')" = '/repo?submodules=1#schan'
   test "$(resolve_flake_uri_from_dir './sub#schan' '/repo')" = '/repo/sub#schan'

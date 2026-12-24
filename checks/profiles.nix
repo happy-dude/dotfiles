@@ -1,7 +1,7 @@
 # Assert every profile's capability record is internally consistent.
 #
-# Mapping over `homes` covers both generic-Linux and live NixOS profiles
-# (`schan@nova`) without maintaining a synthetic fourth Home Manager evaluation.
+# Mapping over `homes` covers both the live NixOS profile (`schan`) and the
+# generic-Linux profile (`stachan`).
 {
   homes,
   lib,
@@ -32,6 +32,8 @@
     builtins.seq home.activationPackage.drvPath (
       lib.optional (p.managePlasmaPanels && p.desktop != "plasma")
       "${name}: managePlasmaPanels is set on a ${p.desktop} profile — only Plasma profiles import plasma-manager"
+      ++ lib.optional (p.desktop == "plasma" && p.hostFcitx && !p.isNixOS)
+      "${name}: hostFcitx on Plasma assumes NixOS's /run/current-system Fcitx 5 launcher — set isNixOS = true or restore a non-NixOS launcher branch"
       ++ lib.optional (p.desktop == "plasma" && !(builtins.hasAttr p.username (import ../plasma/machines.nix)))
       "${name}: Plasma profile has no plasma/machines.nix entry — plasma/default.nix cannot evaluate without its touchpads, mice, and xwaylandScale"
       ++ lib.optional ((home.config.home.sessionVariables.NIX_PATH or null) != (home.config.systemd.user.sessionVariables.NIX_PATH or null))

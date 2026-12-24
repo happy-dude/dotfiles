@@ -1,5 +1,5 @@
-# Verify native desktop applications stay scoped to NixOS profiles without
-# Flatpak and do not leak onto generic-Linux or Flatpak-managed profiles.
+# Verify native desktop applications stay scoped to NixOS profiles and do not
+# leak onto generic-Linux profiles.
 {
   homes,
   lib,
@@ -23,7 +23,7 @@
   ];
   problemsFor = name: home: let
     p = home.config.dotfiles.profile;
-    wantNative = p.isNixOS && !p.hasFlatpak;
+    wantNative = p.isNixOS;
     installed = map lib.getName home.config.home.packages;
     missing = lib.filter (app: !(lib.elem app installed)) expectedApps;
     leaked = lib.filter (app: lib.elem app installed) expectedApps;
@@ -45,7 +45,7 @@
       ++ map (f: "${name}: native messaging manifest ${f} leaked onto non-native profile") leakedManifests
       ++ lib.optional hasMimeHook "${name}: registerNativeDesktopMimeDefaults leaked onto non-native profile";
   problems = lib.concatLists (lib.mapAttrsToList problemsFor homes);
-  nativeHomes = lib.filterAttrs (_: home: home.config.dotfiles.profile.isNixOS && !home.config.dotfiles.profile.hasFlatpak) homes;
+  nativeHomes = lib.filterAttrs (_: home: home.config.dotfiles.profile.isNixOS) homes;
   # Test MIME activation and Zoom's Wayland prep script without realizing
   # multi-gigabyte GUI closures (`vlc`, `firefox-nightly`, `zoom-us`, etc.)
   # during `nix flake check` (Zoom's own `postBuild` asserts `Exec=zoom %U`
