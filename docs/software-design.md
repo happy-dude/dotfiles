@@ -63,7 +63,10 @@ reopen the design only when evidence points to a defect or unmet requirement.
 Apply the same stop rule to AI-assisted cleanup and optimization passes: after
 one bounded simplification pass, start another pass only for a named defect,
 unmet constraint, or measured shortfall, because open-ended "make it cleaner"
-loops keep rearranging working code without improving it.
+loops keep rearranging working code without improving it. Apply the matching
+exit when an assisted draft keeps needing patches for missed edge cases: discard
+the draft and restart from an explicit design or smaller unit instead of
+regenerating repeatedly or layering fixes onto a broken structure.
 
 A prototype answers a question. Keep it separate from a finished implementation
 until it meets the real safety, error-handling, and verification requirements.
@@ -178,6 +181,9 @@ than applying a slogan about small functions.
   and purpose, rather than as a way to make shared mutable state global.
 - Consolidate duplicated knowledge while tolerating small, obvious repetition
   where an abstraction would add callbacks or branches for unrelated cases.
+  Before generating a new helper, search for and reuse the existing repository
+  implementation and idiom instead of introducing a slightly varied
+  near-duplicate or mixing a foreign paradigm into an established module.
 
 ## Simplify failure without hiding it
 
@@ -660,9 +666,10 @@ Review is shared responsibility for the artifact, starting with human
 self-review. Before asking others to read a change:
 
 - **Orient the reviewer.** Point to the highest-risk hunks and the mechanical or
-  refactored ones, describe reversibility and how failures would be debugged,
-  state what review already happened (self-review, pair review, or model
-  passes), and list open questions.
+  refactored ones, state the assumptions the change relies on and the edge cases
+  handled or left out, describe reversibility and how failures would be
+  debugged, state what review already happened (self-review, pair review, or
+  model passes), and list open questions.
 - **Scale review depth to risk and verifiability.** Treat review depth as a
   spectrum rather than an all-or-nothing switch; when a change spans tiers, the
   stricter tier wins:
@@ -740,7 +747,9 @@ self-review. Before asking others to read a change:
   ([2010 excerpts](https://rotorlab.tamu.edu/me489/README/2010%20ASME%20Unwritten_Laws_of_Enginering.pdf)).
   Task ownership, first-hand verification, cross-boundary consultation, and
   clear engineering reports.
-- [The Grug Brained Developer](https://grugbrain.dev/)
+- [The Grug Brained Developer](https://grugbrain.dev/) and Josh Warwick,
+  [The Grug Brained AI-Developer: An LLM appendix](https://blog.remote-mcp.com/p/the-grug-brained-ai-developer-an-e3a)
+  (August 14, 2025)
 - [Jesse Warden: Criticisms of The Grug Brained Developer](https://jessewarden.com/2023/08/criticisms-of-the-grug-brained-developer.html)
 - [Salvatore Sanfilippo: Writing system software: code comments](https://antirez.com/news/124)
 - William Strunk Jr. and E. B. White, _The Elements of Style_, fourth edition.
